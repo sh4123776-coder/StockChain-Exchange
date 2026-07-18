@@ -1,0 +1,40 @@
+<div class="app-shell">
+  @if (auth.isAuthenticated()) {
+    <aside class="sidebar">
+      <a class="brand" routerLink="/tableau-de-bord"
+        ><span class="brand-mark"><i class="bi bi-link-45deg"></i></span
+        ><span>StockChain<small>EXCHANGE</small></span></a
+      >
+      <nav>
+        <a routerLink="/tableau-de-bord" routerLinkActive="active"
+          ><i class="bi bi-grid-1x2"></i> Vue générale</a
+        >
+        <a routerLink="/marche" routerLinkActive="active"
+          ><i class="bi bi-graph-up-arrow"></i> Marché</a
+        >
+        <a routerLink="/portefeuille" routerLinkActive="active"
+          ><i class="bi bi-wallet2"></i> Portefeuille</a
+        >
+        <a routerLink="/transactions" routerLinkActive="active"
+          ><i class="bi bi-clock-history"></i> Transactions</a
+        >
+        @if (isAdmin()) {
+          <a routerLink="/administration" routerLinkActive="active"
+            ><i class="bi bi-shield-check"></i> Administration</a
+          >
+        }
+      </nav>
+      <div class="sidebar-footer">
+        <div class="avatar">{{ auth.user()?.displayName?.charAt(0) }}</div>
+        <div>
+          <strong>{{ auth.user()?.displayName }}</strong
+          ><small>{{ auth.roleLabel() }}</small>
+        </div>
+        <button type="button" title="Déconnexion" (click)="logout()">
+          <i class="bi bi-box-arrow-right"></i>
+        </button>
+      </div>
+    </aside>
+  }
+  <main [class.auth-main]="!auth.isAuthenticated()"><router-outlet /></main>
+</div>

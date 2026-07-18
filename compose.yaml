@@ -1,0 +1,87 @@
+include:
+  - path: infra/docker-compose.fabric.yml
+
+name: stockchain
+
+services:
+  jwt-keygen:
+    image: alpine:3.22
+    command: >-
+      /bin/sh -c "apk add --no-cache openssl >/dev/null &&
+      if [ ! -s /keys/private.pem ]; then
+      openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out /keys/private.pem &&
+      openssl rsa -pubout -in /keys/private.pem -out /keys/public.pem;
+      fi"
+    volumes:
+      - jwt-keys:/keys
+    networks: [stockchain-net]
+
+  oracle:
+    image: gvenzl/oracle-free:latest-faststart
+    environment:
+      ORACLE_PASSWORD: ${ORACLE_PASSWORD:-ChangeThisOraclePassword1}
+      APP_USER: ${DB_USER:-stockchain}
+      APP_USER_PASSWORD: ${DB_PASSWORD:-ChangeThisDatabasePassword1}
+    ports:
+      - "1521:1521"
+    volumes:
+      - oracle-data:/opt/oracle/oradata
+    healthcheck:
+      test: ["CMD", "healthcheck.sh"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+    networks: [stockchain-net]
+
+  backend-1: &backend
+    build: ./backend
+    environment:
+      SPRING_PROFILES_ACTIVE: ${BACKEND_PROFILES:-oracle}
+      DB_URL: jdbc:oracle:thin:@//oracle:1521/FREEPDB1
+      DB_USER: ${DB_USER:-stockchain}
+      DB_PASSWORD: ${DB_PASSWORD:-ChangeThisDatabasePassword1}
+      APP_CURRENCY: ${APP_CURRENCY:-TND}
+      DEMO_SEED: ${DEMO_SEED:-true}
+      DEMO_ADMIN_EMAIL: ${DEMO_ADMIN_EMAIL:-admin@stockchain.tn}
+      DEMO_ADMIN_PASSWORD: ${DEMO_ADMIN_PASSWORD:-ChangeMe123!}
+      JWT_PUBLIC_KEY: ${JWT_PUBLIC_KEY:-}
+      JWT_PRIVATE_KEY: ${JWT_PRIVATE_KEY:-}
+      JWT_PUBLIC_KEY_FILE: /run/stockchain/public.pem
+      JWT_PRIVATE_KEY_FILE: /run/stockchain/private.pem
+      SECURE_COOKIE: ${SECURE_COOKIE:-false}
+      FABRIC_ENDPOINT: peer0.regulator.stockchain.local:9051
+      FABRIC_OVERRIDE_AUTHORITY: peer0.regulator.stockchain.local
+      FABRIC_TLS_CERT: /fabric/crypto/peerOrganizations/regulator.stockchain.local/peers/peer0.regulator.stockchain.local/tls/ca.crt
+      FABRIC_CLIENT_CERT: /fabric/crypto/peerOrganizations/regulator.stockchain.local/users/Admin@regulator.stockchain.local/msp/signcerts/Admin@regulator.stockchain.local-cert.pem
+      FABRIC_CLIENT_KEY: /fabric/crypto/peerOrganizations/regulator.stockchain.local/users/Admin@regulator.stockchain.local/msp/keystore/priv_sk
+    depends_on:
+      oracle:
+        condition: service_healthy
+      jwt-keygen:
+        condition: service_completed_successfully
+    volumes:
+      - jwt-keys:/run/stockchain:ro
+      - fabric-artifacts:/fabric:ro
+    networks: [stockchain-net]
+    restart: unless-stopped
+
+  backend-2:
+    <<: *backend
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "8080:80"
+    depends_on: [backend-1, backend-2]
+    networks: [stockchain-net]
+    restart: unless-stopped
+
+volumes:
+  oracle-data:
+  jwt-keys:
+  fabric-artifacts:
+
+networks:
+  stockchain-net:
+    name: stockchain-net

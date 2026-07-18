@@ -1,0 +1,252 @@
+import { CurrencyPipe, DatePipe } from '@angular/common';
+import { Component, inject, OnInit, signal } from '@angular/core';
+import { ApiService } from '../core/api.service';
+import { Trade } from '../core/models';
+@Component({
+  standalone: true,
+  imports: [CurrencyPipe, DatePipe],
+  template: `<div class="page">
+    <header>
+      <p class="eyebrow">AUDIT FINANCIER</p>
+      <h1>Historique des transactions</h1>
+      <p>Chaque opération Oracle est rapprochée de sa preuve blockchain.</p>
+    </header>
+    <section class="timeline">
+      @for (t of trades(); track t.id) {
+        <article>
+          <div class="dot" [class.confirmed]="t.ledgerStatus === 'CONFIRMED'">
+            <i
+              class="bi"
+              [class.bi-check2]="t.ledgerStatus === 'CONFIRMED'"
+              [class.bi-clock]="t.ledgerStatus !== 'CONFIRMED'"
+            ></i>
+          </div>
+          <div class="trade">
+            <div class="head">
+              <div>
+                <span class="symbol">{{ t.symbol }}</span
+                ><strong
+                  >{{ t.quantity }} actions ·
+                  {{ t.totalAmount | currency: t.currency : 'symbol' : '1.3-3' : 'fr' }}</strong
+                >
+              </div>
+              <span class="ledger" [class.confirmed]="t.ledgerStatus === 'CONFIRMED'">{{
+                label(t.ledgerStatus)
+              }}</span>
+            </div>
+            <p>{{ t.sellerName }} <i class="bi bi-arrow-right"></i> {{ t.buyerName }}</p>
+            <div class="meta">
+              <span
+                ><i class="bi bi-calendar3"></i>
+                {{ t.occurredAt | date: 'dd/MM/yyyy HH:mm' : '' : 'fr' }}</span
+              ><span><i class="bi bi-hash"></i> {{ t.id.slice(0, 12) }}…</span
+              ><button (click)="verify(t)"><i class="bi bi-shield-check"></i> Vérifier</button>
+            </div>
+            @if (selected() === t.id) {
+              <div class="proof" [class.invalid]="verification()?.valid === false">
+                <strong>{{
+                  verification()?.valid ? 'Preuve valide' : 'Vérification indisponible'
+                }}</strong
+                ><code>{{ verification()?.payloadHash }}</code
+                ><small
+                  >Transaction Fabric : {{ verification()?.fabricTransactionId || 'en attente' }}</small
+                >
+              </div>
+            }
+          </div>
+        </article>
+      } @empty {
+        <div class="empty">
+          <i class="bi bi-clock-history"></i>
+          <h2>Aucune transaction</h2>
+        </div>
+      }
+    </section>
+  </div>`,
+  styles: [
+    `
+      :host {
+        display: block;
+      }
+      .page {
+        padding: 42px clamp(25px, 4vw, 64px);
+        max-width: 1100px;
+      }
+      .eyebrow {
+        font-size: 10px;
+        letter-spacing: 1.8px;
+        color: #119a68;
+        font-weight: 800;
+        margin: 0;
+      }
+      h1 {
+        font-size: 34px;
+        letter-spacing: -1.2px;
+        margin: 5px 0;
+      }
+      header > p:last-child {
+        color: #71817e;
+      }
+      .timeline {
+        margin-top: 34px;
+      }
+      .timeline article {
+        display: grid;
+        grid-template-columns: 42px 1fr;
+        gap: 14px;
+        position: relative;
+        padding-bottom: 18px;
+      }
+      .timeline article:not(:last-child):before {
+        content: '';
+        position: absolute;
+        left: 20px;
+        top: 40px;
+        bottom: -5px;
+        border-left: 1px dashed #bed0cb;
+      }
+      .dot {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        background: #fff1d9;
+        color: #a76b0e;
+        border: 4px solid #f4f7f6;
+        z-index: 1;
+      }
+      .dot.confirmed {
+        background: #dff7ed;
+        color: #0c8155;
+      }
+      .trade {
+        background: #fff;
+        border: 1px solid #e0e9e7;
+        border-radius: 14px;
+        padding: 20px;
+      }
+      .head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .head > div {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .symbol {
+        background: #0b3333;
+        color: #61dfa7;
+        border-radius: 8px;
+        padding: 8px;
+        font-size: 10px;
+        font-weight: 800;
+      }
+      .ledger {
+        font-size: 9px;
+        font-weight: 800;
+        background: #fff3dd;
+        color: #93651d;
+        border-radius: 20px;
+        padding: 5px 8px;
+      }
+      .ledger.confirmed {
+        background: #e1f7ed;
+        color: #147b57;
+      }
+      .trade > p {
+        font-size: 12px;
+        color: #71817e;
+      }
+      .meta {
+        display: flex;
+        gap: 20px;
+        align-items: center;
+        padding-top: 13px;
+        border-top: 1px solid #edf1f0;
+        color: #899693;
+        font-size: 10px;
+      }
+      .meta button {
+        margin-left: auto;
+        border: 0;
+        background: #edf7f3;
+        color: #116f50;
+        border-radius: 7px;
+        padding: 7px 9px;
+        font-weight: 700;
+      }
+      .proof {
+        margin-top: 14px;
+        padding: 12px;
+        background: #effaf5;
+        border-radius: 8px;
+        color: #176b4e;
+      }
+      .proof strong,
+      .proof code,
+      .proof small {
+        display: block;
+      }
+      .proof code {
+        word-break: break-all;
+        font-size: 10px;
+        margin: 6px 0;
+      }
+      .proof.invalid {
+        background: #fff0f0;
+        color: #9b3434;
+      }
+      .empty {
+        text-align: center;
+        padding: 80px;
+        color: #81918e;
+      }
+      .empty i {
+        font-size: 38px;
+      }
+    `,
+  ],
+})
+export class TradesComponent implements OnInit {
+  private api = inject(ApiService);
+  trades = signal<Trade[]>([]);
+  selected = signal('');
+  verification = signal<{
+    valid: boolean;
+    payloadHash: string;
+    fabricTransactionId: string;
+  } | null>(null);
+  ngOnInit() {
+    this.api.trades().subscribe((t) => this.trades.set(t));
+  }
+  label(s: string) {
+    return (
+      (
+        {
+          PENDING: 'Preuve en attente',
+          SUBMITTING: 'Soumission',
+          CONFIRMED: 'Preuve confirmée',
+          RETRYING: 'Nouvel essai',
+          DEAD_LETTER: 'Action requise',
+        } as Record<string, string>
+      )[s] ?? s
+    );
+  }
+  verify(t: Trade) {
+    this.selected.set(t.id);
+    this.api
+      .verify(t.id)
+      .subscribe({
+        next: (r) => this.verification.set(r),
+        error: () =>
+          this.verification.set({
+            valid: false,
+            payloadHash: t.payloadHash ?? '',
+            fabricTransactionId: t.fabricTransactionId ?? '',
+          }),
+      });
+  }
+}

@@ -1,0 +1,23 @@
+OrdererOrgs:
+  - Name: Orderer
+    Domain: orderer.stockchain.local
+    Specs:
+      - Hostname: orderer
+
+PeerOrgs:
+  - Name: Bank
+    Domain: bank.stockchain.local
+    EnableNodeOUs: true
+    Template: { Count: 1 }
+    Users: { Count: 1 }
+  - Name: Company
+    Domain: company.stockchain.local
+    EnableNodeOUs: true
+    Template: { Count: 1 }
+    Users: { Count: 1 }
+  - Name: Regulator
+    Domain: regulator.stockchain.local
+    EnableNodeOUs: true
+    Template: { Count: 1 }
+    Users: { Count: 1 }
+

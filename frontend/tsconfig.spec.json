@@ -1,0 +1,15 @@
+/* Documentation de la configuration TypeScript : https://www.typescriptlang.org/docs/handbook/tsconfig-json.html. */
+/* Documentation des options du compilateur Angular : https://angular.dev/reference/configs/angular-compiler-options. */
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "outDir": "./out-tsc/spec",
+    "types": [
+      "vitest/globals"
+    ]
+  },
+  "include": [
+    "src/**/*.d.ts",
+    "src/**/*.spec.ts"
+  ]
+}

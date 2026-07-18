@@ -1,0 +1,212 @@
+import { CurrencyPipe, DecimalPipe } from '@angular/common';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { ApiService } from '../core/api.service';
+import { Portfolio } from '../core/models';
+@Component({
+  standalone: true,
+  imports: [CurrencyPipe, DecimalPipe],
+  template: `<div class="page">
+    <header>
+      <p class="eyebrow">ACTIFS</p>
+      <h1>Mon portefeuille</h1>
+      <p>Positions, coût moyen et performance calculés depuis les journaux Oracle.</p>
+    </header>
+    <section class="hero">
+      <div>
+        <small>Valeur de référence</small
+        ><strong>{{
+          marketValue() | currency: data()?.currency : 'symbol' : '1.3-3' : 'fr'
+        }}</strong>
+        <p>
+          Espèces incluses ·
+          {{
+            data()?.cashBalance | currency: data()?.currency : 'symbol' : '1.3-3' : 'fr'
+          }}
+          disponibles
+        </p>
+      </div>
+      <div class="performance">
+        <small>Performance non réalisée</small
+        ><strong [class.negative]="unrealized() < 0"
+          >{{ unrealized() >= 0 ? '+' : ''
+          }}{{ unrealized() | currency: data()?.currency : 'symbol' : '1.3-3' : 'fr' }}</strong
+        >
+      </div>
+    </section>
+    <section class="table">
+      <div class="thead">
+        <span>Instrument</span><span>Quantité</span><span>Coût moyen</span
+        ><span>Cours référence</span><span>Réalisé</span><span>Non réalisé</span>
+      </div>
+      @for (p of data()?.positions; track p.instrumentId) {
+        <div class="row">
+          <span class="instrument"
+            ><b>{{ p.symbol }}</b
+            ><em>{{ p.name }}</em></span
+          ><span
+            >{{ p.quantity | number: '1.0-0' : 'fr'
+            }}<small>{{ p.reservedQuantity }} réservées</small></span
+          ><span>{{ p.averageCost | currency: p.currency : 'symbol' : '1.3-3' : 'fr' }}</span
+          ><span>{{ p.referencePrice | currency: p.currency : 'symbol' : '1.3-3' : 'fr' }}</span
+          ><span [class.negative]="p.realizedProfit < 0">{{
+            p.realizedProfit | currency: p.currency : 'symbol' : '1.3-3' : 'fr'
+          }}</span
+          ><span [class.negative]="p.unrealizedProfit < 0" class="positive"
+            >{{ p.unrealizedProfit >= 0 ? '+' : ''
+            }}{{ p.unrealizedProfit | currency: p.currency : 'symbol' : '1.3-3' : 'fr' }}</span
+          >
+        </div>
+      } @empty {
+        <div class="empty">
+          <i class="bi bi-wallet2"></i>
+          <h2>Portefeuille vide</h2>
+          <p>Vos achats apparaîtront ici après validation.</p>
+        </div>
+      }
+    </section>
+  </div>`,
+  styles: [
+    `
+      :host {
+        display: block;
+      }
+      .page {
+        padding: 42px clamp(25px, 4vw, 64px);
+      }
+      .eyebrow {
+        font-size: 10px;
+        letter-spacing: 1.8px;
+        color: #119a68;
+        font-weight: 800;
+        margin: 0;
+      }
+      h1 {
+        font-size: 34px;
+        letter-spacing: -1.2px;
+        margin: 5px 0;
+      }
+      header > p:last-child {
+        color: #72817f;
+      }
+      .hero {
+        margin: 30px 0 20px;
+        border-radius: 18px;
+        padding: 30px 35px;
+        color: white;
+        background:
+          radial-gradient(circle at 85% 30%, #65dcaa44, transparent 25%),
+          linear-gradient(120deg, #092d30, #0d4b40);
+        display: flex;
+        justify-content: space-between;
+        align-items: end;
+      }
+      .hero small,
+      .hero strong {
+        display: block;
+      }
+      .hero small {
+        color: #9fb9b4;
+        font-size: 11px;
+      }
+      .hero strong {
+        font-size: 35px;
+        margin: 6px 0;
+      }
+      .hero p {
+        font-size: 11px;
+        color: #9fb9b4;
+      }
+      .performance {
+        text-align: right;
+      }
+      .performance strong {
+        font-size: 20px;
+        color: #5ee0a9;
+      }
+      .table {
+        background: #fff;
+        border: 1px solid #e1e9e7;
+        border-radius: 15px;
+        overflow: hidden;
+      }
+      .thead,
+      .row {
+        display: grid;
+        grid-template-columns: 1.4fr repeat(5, 1fr);
+        align-items: center;
+        gap: 12px;
+        padding: 15px 22px;
+      }
+      .thead {
+        background: #f8faf9;
+        color: #82908e;
+        font-size: 10px;
+        text-transform: uppercase;
+        letter-spacing: 0.7px;
+        font-weight: 700;
+      }
+      .row {
+        border-top: 1px solid #edf1f0;
+        font-size: 12px;
+      }
+      .instrument b,
+      .instrument em,
+      .row small {
+        display: block;
+      }
+      .instrument b {
+        font-size: 13px;
+      }
+      .instrument em,
+      .row small {
+        font-size: 10px;
+        color: #83918f;
+        font-style: normal;
+        margin-top: 3px;
+      }
+      .positive {
+        color: #138a5e;
+      }
+      .negative {
+        color: #c24b4b !important;
+      }
+      .empty {
+        padding: 80px;
+        text-align: center;
+        color: #7b8c89;
+      }
+      .empty i {
+        font-size: 38px;
+      }
+      @media (max-width: 900px) {
+        .thead {
+          display: none;
+        }
+        .row {
+          grid-template-columns: 1fr 1fr 1fr;
+        }
+        .row span:nth-child(4),
+        .row span:nth-child(5) {
+          display: none;
+        }
+      }
+    `,
+  ],
+})
+export class PortfolioComponent implements OnInit {
+  private api = inject(ApiService);
+  data = signal<Portfolio | null>(null);
+  unrealized = computed(
+    () => this.data()?.positions.reduce((s, p) => s + p.unrealizedProfit, 0) ?? 0,
+  );
+  marketValue = computed(() => {
+    let d = this.data();
+    return (
+      (d?.cashBalance ?? 0) +
+      (d?.positions.reduce((s, p) => s + p.referencePrice * p.quantity, 0) ?? 0)
+    );
+  });
+  ngOnInit() {
+    this.api.portfolio().subscribe((d) => this.data.set(d));
+  }
+}

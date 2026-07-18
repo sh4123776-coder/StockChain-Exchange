@@ -1,0 +1,56 @@
+name: Vérification complète
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
+      - name: Installer Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Tester le backend
+        run: chmod +x backend/mvnw && cd backend && ./mvnw test
+
+  web-and-chaincode:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
+      - name: Installer Java 21 pour Playwright
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Installer Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24.15.0'
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            blockchain/chaincode/package-lock.json
+      - name: Tester et construire le frontend
+        run: cd frontend && npm ci && npm test -- --watch=false --progress=false --isolate=false && npm run build -- --configuration production --progress=false
+      - name: Installer Chromium
+        run: cd frontend && npx playwright install --with-deps chromium
+      - name: Tester les parcours de bout en bout
+        run: chmod +x backend/mvnw && cd frontend && npm run e2e
+      - name: Tester et construire le contrat Fabric
+        run: cd blockchain/chaincode && npm ci && npm run build && npm test
+
+  compose:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
+      - name: Valider toute la configuration Docker
+        run: docker compose --profile fabric config --quiet

@@ -1,0 +1,158 @@
+services:
+  fabric-bootstrap:
+    image: hyperledger/fabric-tools:2.5.13
+    profiles: [fabric]
+    command: bash /network/bootstrap.sh
+    volumes:
+      - fabric-artifacts:/artifacts
+      - ./fabric:/network:ro
+    networks: [stockchain-net]
+
+  orderer.orderer.stockchain.local:
+    image: hyperledger/fabric-orderer:2.5.13
+    profiles: [fabric]
+    hostname: orderer.orderer.stockchain.local
+    environment:
+      FABRIC_LOGGING_SPEC: INFO
+      ORDERER_GENERAL_LISTENADDRESS: 0.0.0.0
+      ORDERER_GENERAL_LISTENPORT: 7050
+      ORDERER_GENERAL_LOCALMSPID: OrdererMSP
+      ORDERER_GENERAL_LOCALMSPDIR: /artifacts/crypto/ordererOrganizations/orderer.stockchain.local/orderers/orderer.orderer.stockchain.local/msp
+      ORDERER_GENERAL_TLS_ENABLED: "true"
+      ORDERER_GENERAL_TLS_PRIVATEKEY: /artifacts/crypto/ordererOrganizations/orderer.stockchain.local/orderers/orderer.orderer.stockchain.local/tls/server.key
+      ORDERER_GENERAL_TLS_CERTIFICATE: /artifacts/crypto/ordererOrganizations/orderer.stockchain.local/orderers/orderer.orderer.stockchain.local/tls/server.crt
+      ORDERER_GENERAL_TLS_ROOTCAS: '[/artifacts/crypto/ordererOrganizations/orderer.stockchain.local/orderers/orderer.orderer.stockchain.local/tls/ca.crt]'
+      ORDERER_GENERAL_BOOTSTRAPMETHOD: file
+      ORDERER_GENERAL_BOOTSTRAPFILE: /artifacts/system-genesis-block/genesis.block
+      ORDERER_FILELEDGER_LOCATION: /var/hyperledger/production/orderer
+    command: orderer
+    depends_on:
+      fabric-bootstrap:
+        condition: service_completed_successfully
+    volumes:
+      - fabric-artifacts:/artifacts:ro
+      - fabric-orderer:/var/hyperledger/production/orderer
+    networks: [stockchain-net]
+    restart: unless-stopped
+
+  peer0.bank.stockchain.local:
+    <<: &peer
+      image: hyperledger/fabric-peer:2.5.13
+      profiles: [fabric]
+      environment: &peer-env
+        FABRIC_LOGGING_SPEC: INFO
+        CORE_VM_ENDPOINT: unix:///host/var/run/docker.sock
+        CORE_VM_DOCKER_HOSTCONFIG_NETWORKMODE: stockchain-net
+        CORE_PEER_TLS_ENABLED: "true"
+        CORE_PEER_GOSSIP_USELEADERELECTION: "true"
+        CORE_PEER_GOSSIP_ORGLEADER: "false"
+        CORE_PEER_PROFILE_ENABLED: "false"
+        CORE_PEER_LISTENADDRESS: 0.0.0.0:7051
+        CORE_PEER_CHAINCODELISTENADDRESS: 0.0.0.0:7052
+      depends_on:
+        fabric-bootstrap:
+          condition: service_completed_successfully
+      volumes:
+        - fabric-artifacts:/artifacts:ro
+        - /var/run/docker.sock:/host/var/run/docker.sock
+      networks: [stockchain-net]
+      restart: unless-stopped
+    hostname: peer0.bank.stockchain.local
+    environment:
+      <<: *peer-env
+      CORE_PEER_ID: peer0.bank.stockchain.local
+      CORE_PEER_ADDRESS: peer0.bank.stockchain.local:7051
+      CORE_PEER_LOCALMSPID: BankMSP
+      CORE_PEER_GOSSIP_EXTERNALENDPOINT: peer0.bank.stockchain.local:7051
+      CORE_PEER_GOSSIP_BOOTSTRAP: peer0.bank.stockchain.local:7051
+      CORE_PEER_TLS_CERT_FILE: /artifacts/crypto/peerOrganizations/bank.stockchain.local/peers/peer0.bank.stockchain.local/tls/server.crt
+      CORE_PEER_TLS_KEY_FILE: /artifacts/crypto/peerOrganizations/bank.stockchain.local/peers/peer0.bank.stockchain.local/tls/server.key
+      CORE_PEER_TLS_ROOTCERT_FILE: /artifacts/crypto/peerOrganizations/bank.stockchain.local/peers/peer0.bank.stockchain.local/tls/ca.crt
+      CORE_PEER_MSPCONFIGPATH: /artifacts/crypto/peerOrganizations/bank.stockchain.local/peers/peer0.bank.stockchain.local/msp
+      CORE_LEDGER_STATE_STATEDATABASE: goleveldb
+    volumes:
+      - fabric-artifacts:/artifacts:ro
+      - fabric-bank:/var/hyperledger/production
+      - /var/run/docker.sock:/host/var/run/docker.sock
+
+  peer0.company.stockchain.local:
+    <<: *peer
+    hostname: peer0.company.stockchain.local
+    environment:
+      <<: *peer-env
+      CORE_PEER_ID: peer0.company.stockchain.local
+      CORE_PEER_ADDRESS: peer0.company.stockchain.local:8051
+      CORE_PEER_LISTENADDRESS: 0.0.0.0:8051
+      CORE_PEER_CHAINCODELISTENADDRESS: 0.0.0.0:8052
+      CORE_PEER_LOCALMSPID: CompanyMSP
+      CORE_PEER_GOSSIP_EXTERNALENDPOINT: peer0.company.stockchain.local:8051
+      CORE_PEER_GOSSIP_BOOTSTRAP: peer0.company.stockchain.local:8051
+      CORE_PEER_TLS_CERT_FILE: /artifacts/crypto/peerOrganizations/company.stockchain.local/peers/peer0.company.stockchain.local/tls/server.crt
+      CORE_PEER_TLS_KEY_FILE: /artifacts/crypto/peerOrganizations/company.stockchain.local/peers/peer0.company.stockchain.local/tls/server.key
+      CORE_PEER_TLS_ROOTCERT_FILE: /artifacts/crypto/peerOrganizations/company.stockchain.local/peers/peer0.company.stockchain.local/tls/ca.crt
+      CORE_PEER_MSPCONFIGPATH: /artifacts/crypto/peerOrganizations/company.stockchain.local/peers/peer0.company.stockchain.local/msp
+      CORE_LEDGER_STATE_STATEDATABASE: goleveldb
+    volumes:
+      - fabric-artifacts:/artifacts:ro
+      - fabric-company:/var/hyperledger/production
+      - /var/run/docker.sock:/host/var/run/docker.sock
+
+  peer0.regulator.stockchain.local:
+    <<: *peer
+    hostname: peer0.regulator.stockchain.local
+    environment:
+      <<: *peer-env
+      CORE_PEER_ID: peer0.regulator.stockchain.local
+      CORE_PEER_ADDRESS: peer0.regulator.stockchain.local:9051
+      CORE_PEER_LISTENADDRESS: 0.0.0.0:9051
+      CORE_PEER_CHAINCODELISTENADDRESS: 0.0.0.0:9052
+      CORE_PEER_LOCALMSPID: RegulatorMSP
+      CORE_PEER_GOSSIP_EXTERNALENDPOINT: peer0.regulator.stockchain.local:9051
+      CORE_PEER_GOSSIP_BOOTSTRAP: peer0.regulator.stockchain.local:9051
+      CORE_PEER_TLS_CERT_FILE: /artifacts/crypto/peerOrganizations/regulator.stockchain.local/peers/peer0.regulator.stockchain.local/tls/server.crt
+      CORE_PEER_TLS_KEY_FILE: /artifacts/crypto/peerOrganizations/regulator.stockchain.local/peers/peer0.regulator.stockchain.local/tls/server.key
+      CORE_PEER_TLS_ROOTCERT_FILE: /artifacts/crypto/peerOrganizations/regulator.stockchain.local/peers/peer0.regulator.stockchain.local/tls/ca.crt
+      CORE_PEER_MSPCONFIGPATH: /artifacts/crypto/peerOrganizations/regulator.stockchain.local/peers/peer0.regulator.stockchain.local/msp
+      CORE_LEDGER_STATE_STATEDATABASE: goleveldb
+    volumes:
+      - fabric-artifacts:/artifacts:ro
+      - fabric-regulator:/var/hyperledger/production
+      - /var/run/docker.sock:/host/var/run/docker.sock
+
+  chaincode-build:
+    image: node:24.15-alpine
+    profiles: [fabric]
+    working_dir: /chaincode
+    command: sh -c "npm ci && npm run build && npm test"
+    volumes:
+      - ../blockchain/chaincode:/chaincode
+      - chaincode-node-modules:/chaincode/node_modules
+    networks: [stockchain-net]
+
+  fabric-init:
+    image: hyperledger/fabric-tools:2.5.13
+    profiles: [fabric]
+    command: bash /network/channel-init.sh
+    depends_on:
+      orderer.orderer.stockchain.local:
+        condition: service_started
+      peer0.bank.stockchain.local:
+        condition: service_started
+      peer0.company.stockchain.local:
+        condition: service_started
+      peer0.regulator.stockchain.local:
+        condition: service_started
+      chaincode-build:
+        condition: service_completed_successfully
+    volumes:
+      - fabric-artifacts:/artifacts
+      - ./fabric:/network:ro
+      - ../blockchain/chaincode:/chaincode:ro
+    networks: [stockchain-net]
+
+volumes:
+  fabric-orderer:
+  fabric-bank:
+  fabric-company:
+  fabric-regulator:
+  chaincode-node-modules:

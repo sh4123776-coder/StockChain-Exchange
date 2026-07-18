@@ -1,0 +1,96 @@
+Organizations:
+  - &OrdererOrg
+    Name: OrdererMSP
+    ID: OrdererMSP
+    MSPDir: /artifacts/crypto/ordererOrganizations/orderer.stockchain.local/msp
+    Policies:
+      Readers: { Type: Signature, Rule: "OR('OrdererMSP.member')" }
+      Writers: { Type: Signature, Rule: "OR('OrdererMSP.member')" }
+      Admins: { Type: Signature, Rule: "OR('OrdererMSP.admin')" }
+  - &BankOrg
+    Name: BankMSP
+    ID: BankMSP
+    MSPDir: /artifacts/crypto/peerOrganizations/bank.stockchain.local/msp
+    Policies:
+      Readers: { Type: Signature, Rule: "OR('BankMSP.admin', 'BankMSP.peer', 'BankMSP.client')" }
+      Writers: { Type: Signature, Rule: "OR('BankMSP.admin', 'BankMSP.client')" }
+      Admins: { Type: Signature, Rule: "OR('BankMSP.admin')" }
+      Endorsement: { Type: Signature, Rule: "OR('BankMSP.peer')" }
+    AnchorPeers: [{ Host: peer0.bank.stockchain.local, Port: 7051 }]
+  - &CompanyOrg
+    Name: CompanyMSP
+    ID: CompanyMSP
+    MSPDir: /artifacts/crypto/peerOrganizations/company.stockchain.local/msp
+    Policies:
+      Readers: { Type: Signature, Rule: "OR('CompanyMSP.admin', 'CompanyMSP.peer', 'CompanyMSP.client')" }
+      Writers: { Type: Signature, Rule: "OR('CompanyMSP.admin', 'CompanyMSP.client')" }
+      Admins: { Type: Signature, Rule: "OR('CompanyMSP.admin')" }
+      Endorsement: { Type: Signature, Rule: "OR('CompanyMSP.peer')" }
+    AnchorPeers: [{ Host: peer0.company.stockchain.local, Port: 8051 }]
+  - &RegulatorOrg
+    Name: RegulatorMSP
+    ID: RegulatorMSP
+    MSPDir: /artifacts/crypto/peerOrganizations/regulator.stockchain.local/msp
+    Policies:
+      Readers: { Type: Signature, Rule: "OR('RegulatorMSP.admin', 'RegulatorMSP.peer', 'RegulatorMSP.client')" }
+      Writers: { Type: Signature, Rule: "OR('RegulatorMSP.admin', 'RegulatorMSP.client')" }
+      Admins: { Type: Signature, Rule: "OR('RegulatorMSP.admin')" }
+      Endorsement: { Type: Signature, Rule: "OR('RegulatorMSP.peer')" }
+    AnchorPeers: [{ Host: peer0.regulator.stockchain.local, Port: 9051 }]
+
+Capabilities:
+  Channel: &ChannelCapabilities { V2_0: true }
+  Orderer: &OrdererCapabilities { V2_0: true }
+  Application: &ApplicationCapabilities { V2_5: true }
+
+Application: &ApplicationDefaults
+  Organizations:
+  Policies:
+    Readers: { Type: ImplicitMeta, Rule: "ANY Readers" }
+    Writers: { Type: ImplicitMeta, Rule: "ANY Writers" }
+    Admins: { Type: ImplicitMeta, Rule: "MAJORITY Admins" }
+    LifecycleEndorsement: { Type: ImplicitMeta, Rule: "MAJORITY Endorsement" }
+    Endorsement: { Type: ImplicitMeta, Rule: "MAJORITY Endorsement" }
+  Capabilities: *ApplicationCapabilities
+
+Orderer: &OrdererDefaults
+  OrdererType: etcdraft
+  Addresses: [orderer.orderer.stockchain.local:7050]
+  EtcdRaft:
+    Consenters:
+      - Host: orderer.orderer.stockchain.local
+        Port: 7050
+        ClientTLSCert: /artifacts/crypto/ordererOrganizations/orderer.stockchain.local/orderers/orderer.orderer.stockchain.local/tls/server.crt
+        ServerTLSCert: /artifacts/crypto/ordererOrganizations/orderer.stockchain.local/orderers/orderer.orderer.stockchain.local/tls/server.crt
+  BatchTimeout: 2s
+  BatchSize: { MaxMessageCount: 50, AbsoluteMaxBytes: 10 MB, PreferredMaxBytes: 2 MB }
+  Organizations:
+  Policies:
+    Readers: { Type: ImplicitMeta, Rule: "ANY Readers" }
+    Writers: { Type: ImplicitMeta, Rule: "ANY Writers" }
+    Admins: { Type: ImplicitMeta, Rule: "MAJORITY Admins" }
+    BlockValidation: { Type: ImplicitMeta, Rule: "ANY Writers" }
+  Capabilities: *OrdererCapabilities
+
+Channel: &ChannelDefaults
+  Policies:
+    Readers: { Type: ImplicitMeta, Rule: "ANY Readers" }
+    Writers: { Type: ImplicitMeta, Rule: "ANY Writers" }
+    Admins: { Type: ImplicitMeta, Rule: "MAJORITY Admins" }
+  Capabilities: *ChannelCapabilities
+
+Profiles:
+  StockChainGenesis:
+    <<: *ChannelDefaults
+    Orderer:
+      <<: *OrdererDefaults
+      Organizations: [*OrdererOrg]
+    Consortiums:
+      StockChainConsortium:
+        Organizations: [*BankOrg, *CompanyOrg, *RegulatorOrg]
+  StockChainChannel:
+    Consortium: StockChainConsortium
+    <<: *ChannelDefaults
+    Application:
+      <<: *ApplicationDefaults
+      Organizations: [*BankOrg, *CompanyOrg, *RegulatorOrg]

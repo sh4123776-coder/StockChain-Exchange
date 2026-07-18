@@ -1,0 +1,29 @@
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Java
+backend/target/
+backend/data/
+backend/.mvn/wrapper/maven-wrapper.jar
+
+# Angular / Node
+frontend/node_modules/
+frontend/dist/
+frontend/.angular/
+blockchain/chaincode/node_modules/
+blockchain/chaincode/dist/
+
+# Runtime secrets and data
+.env
+.env.*
+!.env.example
+infra/crypto-config/
+infra/channel-artifacts/
+*.log
+
+# Reports
+coverage/
+playwright-report/
+test-results/

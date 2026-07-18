@@ -1,0 +1,57 @@
+# StockChain Exchange
+
+StockChain Exchange est une plateforme PFE de démonstration pour l’émission et la négociation d’actions entre sociétés, banques et clients. Oracle constitue la source transactionnelle de vérité ; Hyperledger Fabric conserve une preuve infalsifiable de chaque transaction validée.
+
+## Organisation du dépôt
+
+- `frontend/` : interface Angular 22 en français.
+- `backend/` : monolithe modulaire Java 21 / Spring Boot 4.1.
+- `blockchain/` : contrat intelligent TypeScript de preuve de transaction.
+- `infra/` : réseau Fabric à trois organisations et configuration Docker.
+- `tests/` : scénario de charge concurrente avec k6.
+- `docs/` : architecture, API, analyse des sources et guide de recette.
+
+## Démarrage rapide
+
+1. Copier `.env.example` vers `.env` et remplacer tous les secrets de démonstration.
+2. Démarrer Docker Desktop.
+3. Lancer `docker compose up --build` pour Oracle et l’adaptateur local de preuve.
+4. Ouvrir `http://localhost:8080`.
+
+Pour activer le réseau Hyperledger Fabric complet :
+
+```powershell
+$env:BACKEND_PROFILES='oracle,fabric'
+docker compose --profile fabric up --build
+```
+
+Le compte administrateur initial est `admin@stockchain.tn`. Son mot de passe provient de `DEMO_ADMIN_PASSWORD` et doit obligatoirement être remplacé lors de la première connexion.
+
+## Développement local
+
+Le profil de développement utilise H2 et une preuve locale déterministe :
+
+```powershell
+cd backend
+.\mvnw.cmd "-Dspring-boot.run.profiles=dev" spring-boot:run
+```
+
+Dans un second terminal :
+
+```powershell
+cd frontend
+npm install
+npm start
+```
+
+L’interface est alors disponible sur `http://localhost:4200` et redirige `/api` vers le backend sur le port `8081`.
+
+Pour lancer la recette automatisée complète sur un poste équipé des prérequis :
+
+```powershell
+.\scripts\verify.ps1
+```
+
+## Documentation de référence
+
+Le guide principal [docs/GUIDE_FONCTIONNEL_ET_TESTS.md](docs/GUIDE_FONCTIONNEL_ET_TESTS.md) explique toutes les fonctionnalités, les profils d’exécution, le scénario complet du jury et chaque vérification automatisée. Les décisions extraites des PDF et de la présentation sont conservées dans [docs/source-analysis.md](docs/source-analysis.md).

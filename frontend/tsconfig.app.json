@@ -1,0 +1,14 @@
+/* Documentation de la configuration TypeScript : https://www.typescriptlang.org/docs/handbook/tsconfig-json.html. */
+/* Documentation des options du compilateur Angular : https://angular.dev/reference/configs/angular-compiler-options. */
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": []
+  },
+  "include": [
+    "src/**/*.ts"
+  ],
+  "exclude": [
+    "src/**/*.spec.ts"
+  ]
+}

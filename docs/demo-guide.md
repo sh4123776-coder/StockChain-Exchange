@@ -1,0 +1,28 @@
+# Démonstration devant le jury
+
+Le scénario détaillé, les résultats attendus et les tests de panne se trouvent dans [GUIDE_FONCTIONNEL_ET_TESTS.md](GUIDE_FONCTIONNEL_ET_TESTS.md).
+
+## Démarrage
+
+```powershell
+$env:BACKEND_PROFILES='oracle,fabric'
+docker compose --profile fabric up --build
+docker compose ps
+```
+
+Ouvrir l’application sur `http://localhost:8080`, Swagger UI sur `http://localhost:8080/swagger-ui.html` et la santé globale sur `http://localhost:8080/actuator/health`.
+
+## Scénario synthétique
+
+1. L’administrateur change son mot de passe, crée une société et deux banques, puis leur attribue des TND simulés.
+2. La société crée un instrument, émet des actions et publie une offre primaire réservée aux banques.
+3. Une banque achète une partie des actions et publie une offre de revente.
+4. Un client s’inscrit, reçoit un financement de démonstration et achète une quantité partielle.
+5. Le portefeuille affiche la quantité, le coût moyen et les résultats réalisé et non réalisé.
+6. Une répétition idempotente renvoie la transaction initiale ; une quantité différente avec la même clé renvoie un conflit.
+7. Un achat invalide prouve le rollback complet.
+8. Deux acheteurs tentent simultanément d’acquérir la dernière action : une seule attribution réussit.
+9. La preuve Fabric est ouverte puis vérifiée contre l’empreinte Oracle.
+10. Une panne Fabric produit un état de réessai, puis une confirmation automatique après redémarrage sans doublon.
+
+`docker compose down` conserve les volumes. `docker compose down --volumes` efface définitivement les données de démonstration et ne doit être utilisé que pour une remise à zéro volontaire.

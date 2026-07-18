@@ -1,0 +1,54 @@
+spring:
+  application:
+    name: stockchain-backend
+  profiles:
+    default: dev
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: none
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+server:
+  port: ${SERVER_PORT:8081}
+  forward-headers-strategy: framework
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+stockchain:
+  currency: ${APP_CURRENCY:TND}
+  demo:
+    seed: ${DEMO_SEED:true}
+    admin-email: ${DEMO_ADMIN_EMAIL:admin@stockchain.tn}
+    admin-password: ${DEMO_ADMIN_PASSWORD:Admin12345!}
+  security:
+    secure-cookie: ${SECURE_COOKIE:false}
+    jwt:
+      public-key: ${JWT_PUBLIC_KEY:}
+      private-key: ${JWT_PRIVATE_KEY:}
+      public-key-file: ${JWT_PUBLIC_KEY_FILE:}
+      private-key-file: ${JWT_PRIVATE_KEY_FILE:}
+  outbox:
+    poll-ms: ${OUTBOX_POLL_MS:2000}
+  fabric:
+    endpoint: ${FABRIC_ENDPOINT:peer0.regulator.stockchain.local:9051}
+    override-authority: ${FABRIC_OVERRIDE_AUTHORITY:peer0.regulator.stockchain.local}
+    msp-id: ${FABRIC_MSP_ID:RegulatorMSP}
+    tls-cert: ${FABRIC_TLS_CERT:}
+    client-cert: ${FABRIC_CLIENT_CERT:}
+    client-key: ${FABRIC_CLIENT_KEY:}
+    channel: ${FABRIC_CHANNEL:stockchain}
+    chaincode: ${FABRIC_CHAINCODE:transaction-proof}

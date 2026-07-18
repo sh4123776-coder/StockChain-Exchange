@@ -1,0 +1,144 @@
+.app-shell {
+  min-height: 100vh;
+  display: flex;
+}
+.sidebar {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: 258px;
+  padding: 28px 20px;
+  background: #071b1d;
+  color: #dce8e7;
+  display: flex;
+  flex-direction: column;
+  z-index: 10;
+}
+.brand {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  color: white;
+  text-decoration: none;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.6px;
+  padding: 0 8px 36px;
+}
+.brand small {
+  display: block;
+  color: #77e1b2;
+  font-size: 9px;
+  letter-spacing: 2.5px;
+  margin-top: 2px;
+}
+.brand-mark {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: #1bd58a;
+  color: #042c21;
+  font-size: 24px;
+}
+nav {
+  display: grid;
+  gap: 7px;
+}
+nav a {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  color: #93a9a7;
+  text-decoration: none;
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-weight: 600;
+  font-size: 14px;
+  transition: 0.2s;
+}
+nav a:hover,
+nav a.active {
+  color: white;
+  background: #123437;
+}
+nav a.active i {
+  color: #54dfa3;
+}
+.sidebar-footer {
+  margin-top: auto;
+  padding: 18px 8px 0;
+  border-top: 1px solid #234143;
+  display: grid;
+  grid-template-columns: 38px 1fr auto;
+  gap: 10px;
+  align-items: center;
+}
+.sidebar-footer strong,
+.sidebar-footer small {
+  display: block;
+  max-width: 130px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sidebar-footer strong {
+  font-size: 13px;
+}
+.sidebar-footer small {
+  color: #78908e;
+  font-size: 11px;
+  margin-top: 3px;
+}
+.avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  color: #06281e;
+  background: #6fe2b0;
+}
+.sidebar-footer button {
+  border: 0;
+  background: none;
+  color: #78908e;
+  font-size: 18px;
+}
+main {
+  margin-left: 258px;
+  min-height: 100vh;
+  width: calc(100% - 258px);
+  background: #f4f7f6;
+}
+main.auth-main {
+  margin-left: 0;
+  width: 100%;
+}
+@media (max-width: 850px) {
+  .sidebar {
+    width: 78px;
+    padding-inline: 12px;
+  }
+  .brand span:last-child {
+    display: none;
+  }
+  .brand {
+    padding-left: 7px;
+  }
+  nav a {
+    justify-content: center;
+    font-size: 0;
+  }
+  nav i {
+    font-size: 20px;
+  }
+  .sidebar-footer > :not(.avatar) {
+    display: none;
+  }
+  main {
+    margin-left: 78px;
+    width: calc(100% - 78px);
+  }
+}
