@@ -2,13 +2,15 @@ import { CurrencyPipe, DecimalPipe } from '@angular/common';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { ApiService } from '../core/api.service';
 import { Portfolio } from '../core/models';
+import { NotificationService } from '../core/notification.service';
 import {
   EncartPedagogiqueComponent,
   EtapePedagogique,
 } from '../shared/encart-pedagogique.component';
+import { ActionTechnique, GuideActionsComponent } from '../shared/guide-actions.component';
 @Component({
   standalone: true,
-  imports: [CurrencyPipe, DecimalPipe, EncartPedagogiqueComponent],
+  imports: [CurrencyPipe, DecimalPipe, EncartPedagogiqueComponent, GuideActionsComponent],
   template: `<div class="page">
     <header>
       <p class="eyebrow">ACTIFS</p>
@@ -22,6 +24,7 @@ import {
       precision="Les noms, soldes et positions restent dans Oracle : Fabric ne reçoit qu’une preuve pseudonymisée de chaque transaction."
       ton="bleu"
     />
+    <app-guide-actions [actions]="actionsPortefeuille" titre="Calculs affichés sur cette page" />
     <section class="hero">
       <div>
         <small>Valeur de référence</small
@@ -234,7 +237,35 @@ import {
 })
 export class PortfolioComponent implements OnInit {
   private api = inject(ApiService);
+  private notifications = inject(NotificationService);
   data = signal<Portfolio | null>(null);
+  readonly actionsPortefeuille: readonly ActionTechnique[] = [
+    {
+      action: 'Valeur de référence',
+      description: 'Présente la valeur totale du compte avec les espèces et les titres détenus.',
+      traitement:
+        'Chaque position est multipliée par le prix de référence actuel, puis ajoutée au solde de liquidités Oracle.',
+      resultat: 'Le montant global et les espèces disponibles sont affichés séparément.',
+      icone: 'bi-calculator',
+    },
+    {
+      action: 'Performance non réalisée',
+      description: 'Estime le gain ou la perte des titres qui n’ont pas encore été vendus.',
+      traitement:
+        'Le cours de référence est comparé au coût moyen pondéré calculé depuis les achats enregistrés.',
+      resultat: 'Un montant positif ou négatif apparaît sans créer de mouvement financier.',
+      icone: 'bi-graph-up-arrow',
+    },
+    {
+      action: 'Tableau des positions',
+      description:
+        'Détaille la quantité, les réservations, les coûts et les gains de chaque action.',
+      traitement:
+        'Les instantanés de positions sont relus et restent justifiables par les écritures immuables de titres.',
+      resultat: 'Chaque instrument apparaît sur une ligne avec ses six indicateurs.',
+      icone: 'bi-table',
+    },
+  ];
   readonly etapesPortefeuille: readonly EtapePedagogique[] = [
     {
       icone: 'bi-journal-plus',
@@ -268,7 +299,15 @@ export class PortfolioComponent implements OnInit {
       (d?.positions.reduce((s, p) => s + p.referencePrice * p.quantity, 0) ?? 0)
     );
   });
-  ngOnInit() {
-    this.api.portfolio().subscribe((d) => this.data.set(d));
+  ngOnInit(): void {
+    this.api.portfolio().subscribe({
+      next: (portefeuille) => this.data.set(portefeuille),
+      error: (erreur) =>
+        this.notifications.erreur(
+          'Portefeuille indisponible',
+          erreur,
+          'Le solde et les positions n’ont pas pu être chargés.',
+        ),
+    });
   }
 }

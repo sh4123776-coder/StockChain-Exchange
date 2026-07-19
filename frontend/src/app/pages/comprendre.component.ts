@@ -1,4 +1,5 @@
 import { Component } from '@angular/core';
+import { ActionTechnique, GuideActionsComponent } from '../shared/guide-actions.component';
 
 interface CoucheSecurite {
   icone: string;
@@ -17,10 +18,30 @@ interface EtapeTransaction {
 
 @Component({
   standalone: true,
+  imports: [GuideActionsComponent],
   templateUrl: './comprendre.component.html',
   styleUrl: './comprendre.component.scss',
 })
 export class ComprendreComponent {
+  readonly actionsFonctionnement: readonly ActionTechnique[] = [
+    {
+      action: 'Consulter le parcours d’un achat',
+      description: 'Suit les contrôles depuis le clic « Acheter » jusqu’à la preuve distribuée.',
+      traitement:
+        'Cette page explique les responsabilités d’Angular, Spring Security, Oracle, de la boîte d’envoi et de Fabric.',
+      resultat: 'Aucune donnée n’est modifiée : la page est entièrement en lecture seule.',
+      icone: 'bi-diagram-3',
+    },
+    {
+      action: 'Lire l’état d’une preuve',
+      description:
+        'Explique les états En attente, Soumission, Confirmée, Nouvel essai et Action requise.',
+      traitement:
+        'Les états décrivent le traitement asynchrone de l’ancrage après la validation définitive dans Oracle.',
+      resultat: 'L’utilisateur peut distinguer la transaction financière de sa preuve blockchain.',
+      icone: 'bi-signpost-split',
+    },
+  ];
   readonly couchesSecurite: readonly CoucheSecurite[] = [
     {
       icone: 'bi-person-lock',

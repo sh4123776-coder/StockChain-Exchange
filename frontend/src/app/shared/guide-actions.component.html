@@ -1,0 +1,39 @@
+<section class="guide-actions">
+  <details open>
+    <summary>
+      <span class="icone"><i class="bi bi-ui-checks-grid"></i></span>
+      <span>
+        <small>GUIDE DES FONCTIONNALITÉS</small>
+        <strong>{{ titre() }}</strong>
+        <em>Chaque résultat reste affiché jusqu’à sa fermeture manuelle.</em>
+      </span>
+      <i class="bi bi-chevron-down chevron"></i>
+    </summary>
+    <div class="grille" role="list">
+      @for (element of actions(); track element.action) {
+        <article role="listitem">
+          <span class="action-icon"><i class="bi {{ element.icone || 'bi-cursor' }}"></i></span>
+          <div>
+            <div class="entete-action">
+              <strong>{{ element.action }}</strong>
+              @if (element.confirmation) {
+                <span><i class="bi bi-shield-check"></i> Confirmation</span>
+              }
+            </div>
+            <p>{{ element.description }}</p>
+            <dl>
+              <div>
+                <dt>En arrière-plan</dt>
+                <dd>{{ element.traitement }}</dd>
+              </div>
+              <div>
+                <dt>Résultat visible</dt>
+                <dd>{{ element.resultat }}</dd>
+              </div>
+            </dl>
+          </div>
+        </article>
+      }
+    </div>
+  </details>
+</section>

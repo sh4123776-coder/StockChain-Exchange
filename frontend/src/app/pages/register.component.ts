@@ -3,9 +3,12 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { AuthService } from '../core/auth.service';
+import { ConfirmationService } from '../core/confirmation.service';
+import { NotificationService } from '../core/notification.service';
+import { ActionTechnique, GuideActionsComponent } from '../shared/guide-actions.component';
 @Component({
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, GuideActionsComponent],
   template: `<section class="register">
     <div class="card">
       <a routerLink="/connexion" class="back"><i class="bi bi-arrow-left"></i> Connexion</a>
@@ -13,9 +16,7 @@ import { AuthService } from '../core/auth.service';
       <p class="eyebrow">ESPACE INVESTISSEUR</p>
       <h1>Créez votre portefeuille</h1>
       <p class="muted">Votre compte sera prêt pour explorer les offres disponibles.</p>
-      @if (error()) {
-        <div class="alert">{{ error() }}</div>
-      }
+      <app-guide-actions [actions]="actionsInscription" titre="Fonctionnement de l’inscription" />
       <form [formGroup]="form" (ngSubmit)="submit()">
         <label>Nom complet<input formControlName="name" placeholder="Votre nom" /></label
         ><label
@@ -113,13 +114,6 @@ import { AuthService } from '../core/auth.service';
         font-weight: 750;
         margin-top: 12px;
       }
-      .alert {
-        padding: 10px;
-        border-radius: 8px;
-        background: #fff0f0;
-        color: #a02d2d;
-        font-size: 13px;
-      }
     `,
   ],
 })
@@ -127,23 +121,70 @@ export class RegisterComponent {
   private fb = inject(FormBuilder);
   private auth = inject(AuthService);
   private router = inject(Router);
+  private confirmation = inject(ConfirmationService);
+  private notifications = inject(NotificationService);
   loading = signal(false);
-  error = signal('');
+  readonly actionsInscription: readonly ActionTechnique[] = [
+    {
+      action: 'Créer mon compte',
+      description: 'Crée un profil investisseur et son portefeuille de liquidités.',
+      traitement:
+        'Le serveur valide les champs, refuse les e-mails déjà utilisés, hache le mot de passe avec Argon2id et crée le participant dans Oracle.',
+      resultat: 'La session est ouverte et une notification persistante confirme la création.',
+      icone: 'bi-person-check',
+      confirmation: true,
+    },
+    {
+      action: 'Connexion',
+      description: 'Retourne à la page d’authentification sans créer de compte.',
+      traitement: 'Le routeur Angular change de page ; aucune requête d’inscription n’est envoyée.',
+      resultat: 'La page de connexion s’affiche.',
+      icone: 'bi-arrow-left',
+    },
+  ];
   form = this.fb.nonNullable.group({
     name: ['', [Validators.required, Validators.maxLength(120)]],
     email: ['', [Validators.required, Validators.email]],
     password: ['', [Validators.required, Validators.minLength(10)]],
   });
-  submit() {
-    if (this.form.invalid) return;
+  async submit(): Promise<void> {
+    if (this.form.invalid) {
+      this.notifications.erreur(
+        'Inscription non lancée',
+        null,
+        'Complétez le nom, une adresse e-mail valide et un mot de passe d’au moins 10 caractères.',
+      );
+      return;
+    }
+    const valeurs = this.form.getRawValue();
+    const confirmee = await this.confirmation.demander({
+      titre: `Créer le compte de ${valeurs.name} ?`,
+      message: `Le profil investisseur utilisera l’adresse ${valeurs.email}.`,
+      consequence:
+        'Oracle créera le participant, son compte de liquidités et son accès sécurisé ; le mot de passe sera uniquement conservé sous forme hachée.',
+      libelleValidation: 'Créer mon compte',
+    });
+    if (!confirmee) return;
+
     this.loading.set(true);
-    let v = this.form.getRawValue();
     this.auth
-      .register(v.name, v.email, v.password)
+      .register(valeurs.name, valeurs.email, valeurs.password)
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe({
-        next: () => this.router.navigateByUrl('/tableau-de-bord'),
-        error: (e) => this.error.set(e.error?.detail ?? 'Inscription impossible.'),
+        next: (reponse) => {
+          this.notifications.succes(
+            'Compte investisseur créé',
+            `Bienvenue ${reponse.user.displayName}, votre portefeuille est prêt.`,
+            'Le mot de passe a été haché et une session sécurisée a été ouverte.',
+          );
+          this.router.navigateByUrl('/tableau-de-bord');
+        },
+        error: (erreur) =>
+          this.notifications.erreur(
+            'Échec de l’inscription',
+            erreur,
+            'Le compte et le portefeuille n’ont pas été créés.',
+          ),
       });
   }
 }

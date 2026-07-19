@@ -1,14 +1,17 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { ApiService } from '../core/api.service';
+import { ConfirmationService } from '../core/confirmation.service';
 import { Trade } from '../core/models';
+import { NotificationService } from '../core/notification.service';
 import {
   EncartPedagogiqueComponent,
   EtapePedagogique,
 } from '../shared/encart-pedagogique.component';
+import { ActionTechnique, GuideActionsComponent } from '../shared/guide-actions.component';
 @Component({
   standalone: true,
-  imports: [CurrencyPipe, DatePipe, EncartPedagogiqueComponent],
+  imports: [CurrencyPipe, DatePipe, EncartPedagogiqueComponent, GuideActionsComponent],
   template: `<div class="page">
     <header>
       <p class="eyebrow">AUDIT FINANCIER</p>
@@ -22,6 +25,7 @@ import {
       precision="Une seule modification de quantité, prix, acteur ou horodatage produirait une empreinte différente."
       ton="violet"
     />
+    <app-guide-actions [actions]="actionsTransactions" />
     <section class="timeline">
       @for (t of trades(); track t.id) {
         <article>
@@ -278,6 +282,8 @@ import {
 })
 export class TradesComponent implements OnInit {
   private api = inject(ApiService);
+  private confirmation = inject(ConfirmationService);
+  private notifications = inject(NotificationService);
   trades = signal<Trade[]>([]);
   selected = signal('');
   verification = signal<{
@@ -285,6 +291,18 @@ export class TradesComponent implements OnInit {
     payloadHash: string;
     fabricTransactionId: string;
   } | null>(null);
+  readonly actionsTransactions: readonly ActionTechnique[] = [
+    {
+      action: 'Vérifier',
+      description: 'Contrôle l’intégrité de la preuve associée à une transaction précise.',
+      traitement:
+        'Le serveur reconstruit la charge canonique Oracle, recalcule son empreinte et la compare à la preuve lue dans Fabric.',
+      resultat:
+        'Le détail s’ouvre sous la transaction et une notification persistante indique si la preuve correspond.',
+      icone: 'bi-shield-check',
+      confirmation: true,
+    },
+  ];
   readonly etapesVerification: readonly EtapePedagogique[] = [
     {
       icone: 'bi-braces-asterisk',
@@ -308,8 +326,16 @@ export class TradesComponent implements OnInit {
         'L’empreinte Oracle doit correspondre à celle approuvée et répliquée par le réseau.',
     },
   ];
-  ngOnInit() {
-    this.api.trades().subscribe((t) => this.trades.set(t));
+  ngOnInit(): void {
+    this.api.trades().subscribe({
+      next: (transactions) => this.trades.set(transactions),
+      error: (erreur) =>
+        this.notifications.erreur(
+          'Historique indisponible',
+          erreur,
+          'Les transactions n’ont pas pu être chargées.',
+        ),
+    });
   }
   label(s: string) {
     return (
@@ -324,16 +350,46 @@ export class TradesComponent implements OnInit {
       )[s] ?? s
     );
   }
-  verify(t: Trade) {
+  async verify(t: Trade): Promise<void> {
+    const confirmee = await this.confirmation.demander({
+      titre: `Vérifier la transaction ${t.id.slice(0, 8)}… ?`,
+      message: `L’intégrité de l’achat de ${t.quantity} actions ${t.symbol} sera contrôlée.`,
+      consequence:
+        'StockChain recalculera l’empreinte depuis Oracle et la comparera à la preuve répliquée par les pairs Fabric. Aucune donnée ne sera modifiée.',
+      libelleValidation: 'Lancer la vérification',
+    });
+    if (!confirmee) return;
+
     this.selected.set(t.id);
     this.api.verify(t.id).subscribe({
-      next: (r) => this.verification.set(r),
-      error: () =>
+      next: (resultat) => {
+        this.verification.set(resultat);
+        if (resultat.valid) {
+          this.notifications.succes(
+            'Preuve blockchain valide',
+            `L’empreinte de la transaction ${t.id.slice(0, 8)}… correspond à celle de Fabric.`,
+            `Transaction Fabric : ${resultat.fabricTransactionId || 'identifiant en attente'}.`,
+          );
+        } else {
+          this.notifications.erreur(
+            'Preuve non conforme',
+            null,
+            'L’empreinte Oracle ne correspond pas à la preuve blockchain.',
+          );
+        }
+      },
+      error: (erreur) => {
         this.verification.set({
           valid: false,
           payloadHash: t.payloadHash ?? '',
           fabricTransactionId: t.fabricTransactionId ?? '',
-        }),
+        });
+        this.notifications.erreur(
+          'Vérification indisponible',
+          erreur,
+          'La preuve n’a pas pu être comparée. La transaction Oracle reste inchangée.',
+        );
+      },
     });
   }
 }

@@ -1,0 +1,106 @@
+.fond {
+  position: fixed;
+  z-index: 100;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: #071b1dc4;
+  backdrop-filter: blur(3px);
+}
+
+section {
+  width: min(470px, 100%);
+  padding: 30px;
+  border: 1px solid #dce7e4;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 30px 100px #0008;
+}
+
+.icone {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 13px;
+  background: #def7ec;
+  color: #0c7b54;
+  font-size: 21px;
+}
+
+.icone.danger {
+  background: #fff0e8;
+  color: #b94e31;
+}
+
+.eyebrow {
+  margin: 20px 0 5px;
+  color: #138b61;
+  font-size: 9px;
+  font-weight: 850;
+  letter-spacing: 1.6px;
+}
+
+h2 {
+  margin: 0;
+  color: #102b2b;
+  font-size: 23px;
+}
+
+.message {
+  margin: 10px 0 18px;
+  color: #5e716d;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.consequence {
+  display: flex;
+  gap: 11px;
+  padding: 13px;
+  border-radius: 10px;
+  background: #f1f6f4;
+  color: #49605b;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.consequence i {
+  color: #198460;
+  font-size: 17px;
+}
+
+.consequence strong {
+  display: block;
+  margin-bottom: 3px;
+  color: #213c37;
+}
+
+.actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 23px;
+}
+
+button {
+  padding: 12px;
+  border: 0;
+  border-radius: 9px;
+  font-weight: 750;
+}
+
+.secondaire {
+  background: #eaf1ef;
+  color: #3f5a54;
+}
+
+.principal {
+  background: #0a493d;
+  color: #fff;
+}
+
+.principal.danger {
+  background: #a94338;
+}

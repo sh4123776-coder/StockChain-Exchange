@@ -1,0 +1,36 @@
+@if (centre.notifications().length) {
+  <aside class="centre" aria-label="Résultats des actions" aria-live="polite">
+    <header>
+      <div>
+        <strong>Suivi des actions</strong>
+        <small>{{ centre.notifications().length }} résultat(s) conservé(s)</small>
+      </div>
+      <button type="button" (click)="centre.toutFermer()">Tout fermer</button>
+    </header>
+    <div class="liste">
+      @for (notification of centre.notifications(); track notification.id) {
+        <article [attr.data-type]="notification.type">
+          <i class="bi {{ icone(notification.type) }}"></i>
+          <div>
+            <div class="titre">
+              <strong>{{ notification.titre }}</strong>
+              <time>{{ notification.creeeLe | date: 'HH:mm:ss' }}</time>
+            </div>
+            <p>{{ notification.message }}</p>
+            @if (notification.detailTechnique) {
+              <small>{{ notification.detailTechnique }}</small>
+            }
+          </div>
+          <button
+            type="button"
+            class="fermer"
+            [attr.aria-label]="'Fermer le résultat : ' + notification.titre"
+            (click)="centre.fermer(notification.id)"
+          >
+            <i class="bi bi-x-lg"></i>
+          </button>
+        </article>
+      }
+    </div>
+  </aside>
+}

@@ -3,10 +3,13 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { AuthService } from '../core/auth.service';
+import { ConfirmationService } from '../core/confirmation.service';
+import { NotificationService } from '../core/notification.service';
+import { ActionTechnique, GuideActionsComponent } from '../shared/guide-actions.component';
 
 @Component({
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, GuideActionsComponent],
   template: `<section class="auth-page">
     <div class="auth-visual">
       <div class="visual-content">
@@ -28,9 +31,7 @@ import { AuthService } from '../core/auth.service';
         <p class="eyebrow">BIENVENUE</p>
         <h2>Connectez-vous</h2>
         <p class="muted">Accédez à votre espace de négociation sécurisé.</p>
-        @if (error()) {
-          <div class="alert">{{ error() }}</div>
-        }
+        <app-guide-actions [actions]="actionsConnexion" titre="Fonctionnement de la connexion" />
         <label
           >Adresse e-mail<input
             type="email"
@@ -234,14 +235,6 @@ import { AuthService } from '../core/auth.service';
       .access-hint code {
         margin-top: 5px;
       }
-      .alert {
-        background: #fff0f0;
-        color: #a92a2a;
-        padding: 10px 12px;
-        border-radius: 8px;
-        margin-top: 20px;
-        font-size: 13px;
-      }
       @media (max-width: 850px) {
         .auth-page {
           grid-template-columns: 1fr;
@@ -260,25 +253,72 @@ export class LoginComponent {
   private readonly fb = inject(FormBuilder);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly confirmation = inject(ConfirmationService);
+  private readonly notifications = inject(NotificationService);
   readonly loading = signal(false);
-  readonly error = signal('');
+  readonly actionsConnexion: readonly ActionTechnique[] = [
+    {
+      action: 'Se connecter',
+      description: 'Ouvre une session avec l’adresse e-mail et le mot de passe saisis.',
+      traitement:
+        'Le serveur vérifie le hachage Argon2id, le statut du compte, puis émet un JWT RS256 en mémoire et un jeton de renouvellement HttpOnly.',
+      resultat:
+        'Une confirmation précède l’appel et un résultat persistant indique le succès ou l’échec.',
+      icone: 'bi-box-arrow-in-right',
+      confirmation: true,
+    },
+    {
+      action: 'Créer un compte investisseur',
+      description: 'Ouvre le formulaire d’inscription client.',
+      traitement: 'Le routeur Angular change de page sans envoyer de donnée au serveur.',
+      resultat: 'Le formulaire d’inscription s’affiche.',
+      icone: 'bi-person-plus',
+    },
+  ];
   readonly form = this.fb.nonNullable.group({
     email: ['admin@stockchain.tn', [Validators.required, Validators.email]],
     password: ['', [Validators.required]],
   });
-  submit(): void {
-    if (this.form.invalid) return;
+  async submit(): Promise<void> {
+    if (this.form.invalid) {
+      this.notifications.erreur(
+        'Connexion non lancée',
+        null,
+        'Saisissez une adresse e-mail valide et votre mot de passe.',
+      );
+      return;
+    }
+    const valeurs = this.form.getRawValue();
+    const confirmee = await this.confirmation.demander({
+      titre: 'Ouvrir cette session ?',
+      message: `StockChain va authentifier le compte ${valeurs.email}.`,
+      consequence:
+        'Le mot de passe sera vérifié côté serveur. Le jeton d’accès restera uniquement en mémoire et le renouvellement utilisera un cookie HttpOnly.',
+      libelleValidation: 'Se connecter',
+    });
+    if (!confirmee) return;
+
     this.loading.set(true);
-    this.error.set('');
     this.auth
-      .login(this.form.getRawValue().email, this.form.getRawValue().password)
+      .login(valeurs.email, valeurs.password)
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe({
-        next: (response) =>
+        next: (response) => {
+          this.notifications.succes(
+            'Connexion réussie',
+            `Session ouverte pour ${response.user.displayName}.`,
+            'Le JWT signé est conservé en mémoire ; le jeton de renouvellement reste inaccessible au JavaScript du navigateur.',
+          );
           this.router.navigateByUrl(
             response.user.passwordChangeRequired ? '/mot-de-passe' : '/tableau-de-bord',
+          );
+        },
+        error: (erreur) =>
+          this.notifications.erreur(
+            'Échec de la connexion',
+            erreur,
+            'Les identifiants n’ont pas été acceptés. Aucune session n’a été ouverte.',
           ),
-        error: (e) => this.error.set(e.error?.detail ?? 'Connexion impossible.'),
       });
   }
 }

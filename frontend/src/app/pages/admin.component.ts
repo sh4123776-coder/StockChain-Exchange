@@ -2,14 +2,17 @@ import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { forkJoin } from 'rxjs';
 import { ApiService } from '../core/api.service';
+import { ConfirmationService } from '../core/confirmation.service';
+import { NotificationService } from '../core/notification.service';
 import { Participant } from '../core/models';
 import {
   EncartPedagogiqueComponent,
   EtapePedagogique,
 } from '../shared/encart-pedagogique.component';
+import { ActionTechnique, GuideActionsComponent } from '../shared/guide-actions.component';
 @Component({
   standalone: true,
-  imports: [ReactiveFormsModule, EncartPedagogiqueComponent],
+  imports: [ReactiveFormsModule, EncartPedagogiqueComponent, GuideActionsComponent],
   template: `<div class="page">
     <header>
       <div>
@@ -21,9 +24,6 @@ import {
         <i class="bi bi-building-add"></i> Nouvelle organisation
       </button>
     </header>
-    @if (message()) {
-      <div class="notice">{{ message() }}</div>
-    }
     <app-encart-pedagogique
       titre="Pourquoi la preuve passe-t-elle par une file Oracle ?"
       resume="La transaction financière ne dépend pas de la disponibilité immédiate de Fabric : l’événement est durablement conservé puis rejoué."
@@ -31,6 +31,7 @@ import {
       precision="La politique Fabric exige deux approbations sur trois : un pair indisponible ne bloque pas le réseau."
       ton="vert"
     />
+    <app-guide-actions [actions]="actionsAdministration" />
     <section class="stats">
       <article>
         <small>Participants actifs</small><strong>{{ activeCount() }}</strong>
@@ -163,13 +164,6 @@ import {
         color: #fff;
         padding: 11px 14px;
         font-weight: 700;
-      }
-      .notice {
-        margin-top: 20px;
-        padding: 12px;
-        background: #def7eb;
-        color: #096845;
-        border-radius: 9px;
       }
       .stats {
         display: grid;
@@ -415,10 +409,50 @@ import {
 export class AdminComponent implements OnInit {
   private api = inject(ApiService);
   private fb = inject(FormBuilder);
+  private confirmation = inject(ConfirmationService);
+  private notifications = inject(NotificationService);
   participants = signal<Participant[]>([]);
   outbox = signal<any[]>([]);
   showForm = signal(false);
-  message = signal('');
+  readonly actionsAdministration: readonly ActionTechnique[] = [
+    {
+      action: 'Nouvelle organisation / Créer',
+      description: 'Ouvre le formulaire puis crée une banque ou une société avec son responsable.',
+      traitement:
+        'Le serveur vérifie le rôle Administrateur, crée l’organisation et hache le mot de passe temporaire du responsable.',
+      resultat:
+        'Le participant apparaît dans le tableau avec un compte devant changer son mot de passe.',
+      icone: 'bi-building-add',
+      confirmation: true,
+    },
+    {
+      action: 'Créditer',
+      description: 'Ajoute des liquidités au portefeuille sélectionné.',
+      traitement:
+        'Oracle inscrit une écriture de caisse append-only et met à jour le solde dans la même transaction auditée.',
+      resultat: 'Une notification distincte précise le participant et le montant crédité.',
+      icone: 'bi-cash-coin',
+      confirmation: true,
+    },
+    {
+      action: 'Suspendre / Activer',
+      description: 'Bloque ou rétablit immédiatement les opérations d’un participant.',
+      traitement:
+        'Le statut Oracle est contrôlé par Spring Security à chaque appel, indépendamment de l’interface.',
+      resultat: 'Le nouveau statut apparaît dans le tableau après rechargement.',
+      icone: 'bi-person-lock',
+      confirmation: true,
+    },
+    {
+      action: 'Réessayer',
+      description: 'Replace une preuve Fabric en échec dans la file de traitement.',
+      traitement:
+        'L’événement Oracle est réarmé ; l’ouvrier asynchrone resoumet la même empreinte sans recréer la transaction financière.',
+      resultat: 'Le statut de l’ancrage change et une notification confirme la remise en file.',
+      icone: 'bi-arrow-repeat',
+      confirmation: true,
+    },
+  ];
   readonly etapesGouvernance: readonly EtapePedagogique[] = [
     {
       icone: 'bi-shield-lock',
@@ -449,16 +483,22 @@ export class AdminComponent implements OnInit {
     email: ['', [Validators.required, Validators.email]],
     temporaryPassword: ['ChangezMoi-2026!', [Validators.required, Validators.minLength(10)]],
   });
-  ngOnInit() {
+  ngOnInit(): void {
     this.load();
   }
-  load() {
-    forkJoin({ participants: this.api.participants(), outbox: this.api.outbox() }).subscribe(
-      (r) => {
-        this.participants.set(r.participants);
-        this.outbox.set(r.outbox);
+  load(): void {
+    forkJoin({ participants: this.api.participants(), outbox: this.api.outbox() }).subscribe({
+      next: (resultat) => {
+        this.participants.set(resultat.participants);
+        this.outbox.set(resultat.outbox);
       },
-    );
+      error: (erreur) =>
+        this.notifications.erreur(
+          'Administration indisponible',
+          erreur,
+          'Les participants et les ancrages n’ont pas pu être chargés.',
+        ),
+    });
   }
   count(type: string) {
     return this.participants().filter((p) => p.type === type).length;
@@ -499,33 +539,134 @@ export class AdminComponent implements OnInit {
       )[status] ?? status
     );
   }
-  create() {
-    if (this.form.invalid) return;
-    this.api.createOrganization(this.form.getRawValue()).subscribe(() => {
-      this.message.set('Organisation et responsable créés.');
-      this.showForm.set(false);
-      this.load();
-    });
-  }
-  fund(p: Participant, amount: number) {
-    if (!amount || amount <= 0) return;
-    this.api
-      .fund(p.id, amount)
-      .subscribe(() => this.message.set(`${p.displayName} crédité de ${amount} TND.`));
-  }
-  toggleStatus(p: Participant) {
-    const status = p.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE';
-    this.api.setParticipantStatus(p.id, status).subscribe(() => {
-      this.message.set(
-        `${p.displayName} : statut ${this.participantStatusLabel(status).toLowerCase()}.`,
+  async create(): Promise<void> {
+    if (this.form.invalid) {
+      this.notifications.erreur(
+        'Organisation non créée',
+        null,
+        'Complétez tous les champs avec une adresse e-mail et un mot de passe valides.',
       );
-      this.load();
+      return;
+    }
+    const valeurs = this.form.getRawValue();
+    const confirmee = await this.confirmation.demander({
+      titre: `Créer l’organisation « ${valeurs.name} » ?`,
+      message: `Un compte responsable ${valeurs.email} sera créé pour cette ${valeurs.type === 'BANK' ? 'banque' : 'société'}.`,
+      consequence:
+        'Oracle enregistrera l’organisation et le responsable ; le mot de passe temporaire sera haché et devra être changé à la première connexion.',
+      libelleValidation: 'Créer l’organisation',
+    });
+    if (!confirmee) return;
+
+    this.api.createOrganization(valeurs).subscribe({
+      next: (participant) => {
+        this.notifications.succes(
+          'Organisation créée',
+          `${participant.displayName} et son compte responsable sont maintenant actifs.`,
+          'La création a été contrôlée par rôle et enregistrée dans l’audit Oracle.',
+        );
+        this.showForm.set(false);
+        this.load();
+      },
+      error: (erreur) =>
+        this.notifications.erreur(
+          'Échec de la création',
+          erreur,
+          'Aucune organisation ni aucun responsable n’ont été créés.',
+        ),
     });
   }
-  retry(id: string) {
-    this.api.retryOutbox(id).subscribe(() => {
-      this.message.set('La preuve a été replacée dans la file de publication.');
-      this.load();
+  async fund(p: Participant, amount: number): Promise<void> {
+    if (!amount || amount <= 0) {
+      this.notifications.erreur(
+        'Crédit non appliqué',
+        null,
+        'Le montant doit être strictement positif.',
+      );
+      return;
+    }
+    const confirmee = await this.confirmation.demander({
+      titre: `Créditer ${p.displayName} ?`,
+      message: `${amount} TND seront ajoutés à son compte de liquidités.`,
+      consequence:
+        'Oracle ajoutera une écriture de caisse immuable et recalculera le solde dans une transaction auditée.',
+      libelleValidation: 'Créditer le compte',
+    });
+    if (!confirmee) return;
+
+    this.api.fund(p.id, amount).subscribe({
+      next: () =>
+        this.notifications.succes(
+          'Liquidités créditées',
+          `${p.displayName} a reçu ${amount} TND.`,
+          'Une nouvelle écriture de caisse append-only justifie cette variation de solde.',
+        ),
+      error: (erreur) =>
+        this.notifications.erreur(
+          'Échec du crédit',
+          erreur,
+          'Le solde du participant n’a pas été modifié.',
+        ),
+    });
+  }
+  async toggleStatus(p: Participant): Promise<void> {
+    const status = p.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE';
+    const suspension = status === 'SUSPENDED';
+    const confirmee = await this.confirmation.demander({
+      titre: `${suspension ? 'Suspendre' : 'Activer'} ${p.displayName} ?`,
+      message: suspension
+        ? 'Ce participant ne pourra plus effectuer d’opération authentifiée.'
+        : 'Ce participant retrouvera immédiatement l’accès aux opérations autorisées par son rôle.',
+      consequence:
+        'Le statut enregistré dans Oracle sera contrôlé par Spring Security lors de chaque requête suivante.',
+      libelleValidation: suspension ? 'Suspendre le compte' : 'Activer le compte',
+      danger: suspension,
+    });
+    if (!confirmee) return;
+
+    this.api.setParticipantStatus(p.id, status).subscribe({
+      next: () => {
+        this.notifications.succes(
+          suspension ? 'Participant suspendu' : 'Participant activé',
+          `${p.displayName} possède maintenant le statut ${this.participantStatusLabel(status).toLowerCase()}.`,
+          'Le changement de statut est immédiatement pris en compte par les autorisations serveur.',
+        );
+        this.load();
+      },
+      error: (erreur) =>
+        this.notifications.erreur(
+          'Échec du changement de statut',
+          erreur,
+          `Le statut de ${p.displayName} n’a pas été modifié.`,
+        ),
+    });
+  }
+  async retry(id: string): Promise<void> {
+    const evenement = this.outbox().find((element) => element.id === id);
+    const confirmee = await this.confirmation.demander({
+      titre: 'Relancer la publication de cette preuve ?',
+      message: `La transaction ${evenement?.tradeId?.slice(0, 8) ?? ''} sera replacée dans la file Fabric.`,
+      consequence:
+        'La même empreinte sera resoumise. Le contrat Fabric rend la répétition identique sans doublon et refuse toute empreinte différente.',
+      libelleValidation: 'Relancer la preuve',
+    });
+    if (!confirmee) return;
+
+    this.api.retryOutbox(id).subscribe({
+      next: () => {
+        this.notifications.succes(
+          'Preuve remise en file',
+          'La publication Fabric sera automatiquement retentée.',
+          'La transaction financière Oracle reste inchangée pendant cette reprise.',
+        );
+        this.load();
+      },
+      error: (erreur) =>
+        this.notifications.erreur(
+          'Échec de la relance',
+          erreur,
+          'L’événement est resté dans son état actuel.',
+        ),
     });
   }
 }

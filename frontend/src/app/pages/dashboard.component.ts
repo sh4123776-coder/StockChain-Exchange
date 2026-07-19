@@ -5,20 +5,30 @@ import { forkJoin } from 'rxjs';
 import { ApiService } from '../core/api.service';
 import { AuthService } from '../core/auth.service';
 import { Offer, Portfolio, Trade } from '../core/models';
+import { NotificationService } from '../core/notification.service';
 import {
   EncartPedagogiqueComponent,
   EtapePedagogique,
 } from '../shared/encart-pedagogique.component';
+import { ActionTechnique, GuideActionsComponent } from '../shared/guide-actions.component';
 
 @Component({
   standalone: true,
-  imports: [CurrencyPipe, DatePipe, DecimalPipe, RouterLink, EncartPedagogiqueComponent],
+  imports: [
+    CurrencyPipe,
+    DatePipe,
+    DecimalPipe,
+    RouterLink,
+    EncartPedagogiqueComponent,
+    GuideActionsComponent,
+  ],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.scss',
 })
 export class DashboardComponent implements OnInit {
   readonly api = inject(ApiService);
   readonly auth = inject(AuthService);
+  private readonly notifications = inject(NotificationService);
   readonly loading = signal(true);
   readonly portfolio = signal<Portfolio | null>(null);
   readonly trades = signal<Trade[]>([]);
@@ -33,6 +43,31 @@ export class DashboardComponent implements OnInit {
   readonly confirmed = computed(
     () => this.trades().filter((t) => t.ledgerStatus === 'CONFIRMED').length,
   );
+  readonly actionsVueGenerale: readonly ActionTechnique[] = [
+    {
+      action: 'Nouvelle opération / Gérer la plateforme',
+      description: 'Ouvre directement l’espace d’action adapté au rôle connecté.',
+      traitement:
+        'Le routeur Angular change de page ; les autorisations réelles seront de nouveau contrôlées par Spring Security lors de chaque appel API.',
+      resultat: 'Le marché ou l’administration s’ouvre sans modifier de donnée.',
+      icone: 'bi-arrow-right-square',
+    },
+    {
+      action: 'Voir tout',
+      description: 'Ouvre le portefeuille détaillé avec toutes les positions.',
+      traitement: 'L’API relit le solde et les positions calculées depuis les journaux Oracle.',
+      resultat: 'Quantités, coût moyen et gains sont présentés instrument par instrument.',
+      icone: 'bi-wallet2',
+    },
+    {
+      action: 'Historique',
+      description: 'Ouvre la liste complète des transactions et de leurs preuves.',
+      traitement:
+        'L’API charge les transactions autorisées pour l’identité connectée et leurs états d’ancrage.',
+      resultat: 'Chaque transaction peut ensuite être vérifiée individuellement contre Fabric.',
+      icone: 'bi-clock-history',
+    },
+  ];
   readonly etapesVueGenerale: readonly EtapePedagogique[] = [
     {
       icone: 'bi-database-lock',
@@ -83,7 +118,14 @@ export class DashboardComponent implements OnInit {
         this.offers.set(result.offers);
         this.loading.set(false);
       },
-      error: () => this.loading.set(false),
+      error: (erreur) => {
+        this.loading.set(false);
+        this.notifications.erreur(
+          'Vue générale indisponible',
+          erreur,
+          'Le portefeuille, les transactions ou les offres n’ont pas pu être chargés.',
+        );
+      },
     });
   }
 }

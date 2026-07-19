@@ -4,7 +4,9 @@ import { of } from 'rxjs';
 import { vi } from 'vitest';
 import { ApiService } from '../core/api.service';
 import { AuthService } from '../core/auth.service';
+import { ConfirmationService } from '../core/confirmation.service';
 import { Instrument } from '../core/models';
+import { NotificationService } from '../core/notification.service';
 import { MarketComponent } from './market.component';
 
 describe('MarketComponent', () => {
@@ -33,6 +35,13 @@ describe('MarketComponent', () => {
     instruments: vi.fn(() => of([instrumentInitial])),
     adjustInstrumentSupply: vi.fn(() => of(instrumentModifie)),
   };
+  const confirmation = {
+    demander: vi.fn(() => Promise.resolve(true)),
+  };
+  const notifications = {
+    succes: vi.fn(),
+    erreur: vi.fn(),
+  };
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -40,6 +49,8 @@ describe('MarketComponent', () => {
       providers: [
         provideRouter([]),
         { provide: ApiService, useValue: api },
+        { provide: ConfirmationService, useValue: confirmation },
+        { provide: NotificationService, useValue: notifications },
         {
           provide: AuthService,
           useValue: {
@@ -59,16 +70,21 @@ describe('MarketComponent', () => {
     expect(composant.freeSupply(instrumentInitial)).toBe(700);
   });
 
-  it('affiche immédiatement les valeurs persistées après une variation', () => {
+  it('affiche immédiatement les valeurs persistées après une variation confirmée', async () => {
     const fixture = TestBed.createComponent(MarketComponent);
     const composant = fixture.componentInstance;
     composant.instruments.set([instrumentInitial]);
 
-    composant.adjustSupply(instrumentInitial.id, 100);
+    await composant.adjustSupply(instrumentInitial.id, 100);
 
+    expect(confirmation.demander).toHaveBeenCalled();
     expect(api.adjustInstrumentSupply).toHaveBeenCalledWith(instrumentInitial.id, 100);
     expect(composant.instruments()[0].issuedSupply).toBe(1100);
     expect(composant.freeSupply(composant.instruments()[0])).toBe(800);
-    expect(composant.message()).toContain('Les offres ouvertes conservent leur quantité.');
+    expect(notifications.succes).toHaveBeenCalledWith(
+      'Stock mis à jour',
+      expect.stringContaining('1100 actions émises'),
+      expect.stringContaining('offres ouvertes'),
+    );
   });
 });

@@ -43,6 +43,15 @@ Après connexion, ouvrir la rubrique **Fonctionnement** dans le menu principal. 
 
 Les écrans **Vue générale**, **Marché**, **Portefeuille**, **Transactions** et **Administration** contiennent également un encart **En arrière-plan · Mécanismes techniques**. L’ouverture de cet encart affiche uniquement l’explication liée à l’action en cours, sans interrompre le parcours métier.
 
+Chaque page contient aussi un **Guide des fonctionnalités** ouvert par défaut. Pour chaque bouton ou calcul, il précise :
+
+- l’objectif de l’action ;
+- le traitement effectué par Angular, Spring, Oracle ou Fabric ;
+- le résultat attendu dans l’interface ;
+- la présence d’une confirmation avant toute opération qui modifie des données ou lance une vérification.
+
+Les résultats sont affichés dans le panneau **Suivi des actions**. Chaque succès ou échec possède sa propre carte, son heure et son détail technique. Les cartes ne disparaissent jamais automatiquement : utiliser la croix pour fermer un résultat, ou **Tout fermer** pour vider manuellement le panneau.
+
 1. L’administrateur change son mot de passe, crée une société et deux banques, puis leur attribue des TND simulés.
 2. La société crée un instrument, émet des actions et publie une offre primaire réservée aux banques.
 3. Une banque achète une partie des actions et publie une offre de revente.

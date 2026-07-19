@@ -1,18 +1,20 @@
 import { CurrencyPipe } from '@angular/common';
-import { HttpErrorResponse } from '@angular/common/http';
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { forkJoin } from 'rxjs';
 import { ApiService } from '../core/api.service';
 import { AuthService } from '../core/auth.service';
+import { ConfirmationService } from '../core/confirmation.service';
 import { Instrument, Offer } from '../core/models';
+import { NotificationService } from '../core/notification.service';
 import {
   EncartPedagogiqueComponent,
   EtapePedagogique,
 } from '../shared/encart-pedagogique.component';
+import { ActionTechnique, GuideActionsComponent } from '../shared/guide-actions.component';
 @Component({
   standalone: true,
-  imports: [CurrencyPipe, ReactiveFormsModule, EncartPedagogiqueComponent],
+  imports: [CurrencyPipe, ReactiveFormsModule, EncartPedagogiqueComponent, GuideActionsComponent],
   template: `<div class="page">
     <header>
       <div>
@@ -26,9 +28,6 @@ import {
         </button>
       }
     </header>
-    @if (message()) {
-      <div class="notice">{{ message() }}</div>
-    }
     <app-encart-pedagogique
       titre="Comment StockChain empêche-t-il la survente et le double débit ?"
       resume="Chaque achat est revérifié sous verrou, même si plusieurs utilisateurs cliquent au même moment."
@@ -36,6 +35,7 @@ import {
       precision="La clé d’idempotence rend une répétition réseau inoffensive : la même demande renvoie la transaction initiale."
       ton="ambre"
     />
+    <app-guide-actions [actions]="actionsMarche()" />
     @if (auth.user()?.role === 'COMPANY') {
       <section class="issuer">
         <div>
@@ -156,7 +156,7 @@ import {
     }
     <section class="filters">
       <span>{{ offers().length }} offre(s) ouverte(s)</span
-      ><button class="ghost" (click)="load()">
+      ><button class="ghost" (click)="load(true)">
         <i class="bi bi-arrow-clockwise"></i> Actualiser
       </button>
     </section>
@@ -248,13 +248,6 @@ import {
         background: #edf4f2;
         color: #3b5e56;
         padding: 8px 12px;
-      }
-      .notice {
-        margin-top: 20px;
-        background: #def7ec;
-        color: #086844;
-        padding: 12px 15px;
-        border-radius: 9px;
       }
       .issuer {
         margin-top: 25px;
@@ -537,10 +530,89 @@ export class MarketComponent implements OnInit {
   readonly auth = inject(AuthService);
   private api = inject(ApiService);
   private fb = inject(FormBuilder);
+  private confirmation = inject(ConfirmationService);
+  private notifications = inject(NotificationService);
   offers = signal<Offer[]>([]);
   instruments = signal<Instrument[]>([]);
   showOffer = signal(false);
-  message = signal('');
+  readonly actionsMarche = computed<readonly ActionTechnique[]>(() => {
+    const role = this.auth.user()?.role;
+    const actions: ActionTechnique[] = [
+      {
+        action: 'Actualiser',
+        description: 'Recharge les instruments et les offres actuellement ouvertes.',
+        traitement: 'Deux lectures API sont exécutées ensemble, sans modifier Oracle.',
+        resultat: 'Les cartes et les compteurs sont remplacés par les dernières données reçues.',
+        icone: 'bi-arrow-clockwise',
+      },
+    ];
+    if (role !== 'ADMIN') {
+      actions.unshift({
+        action: 'Publier une offre',
+        description: 'Réserve une quantité de titres à un prix fixe pour les acheteurs autorisés.',
+        traitement:
+          'Le serveur contrôle le rôle, la propriété et le stock, puis réserve la quantité dans Oracle.',
+        resultat:
+          'Une nouvelle carte d’offre apparaît et une notification persistante confirme la réservation.',
+        icone: 'bi-plus-square',
+        confirmation: true,
+      });
+      actions.push({
+        action: 'Annuler l’offre',
+        description: 'Ferme uniquement la quantité restante d’une offre appartenant au vendeur.',
+        traitement:
+          'Oracle libère les titres encore réservés sans modifier les transactions déjà réalisées.',
+        resultat: 'L’offre disparaît du marché et la quantité redevient disponible.',
+        icone: 'bi-x-octagon',
+        confirmation: true,
+      });
+    }
+    if (role === 'COMPANY') {
+      actions.unshift(
+        {
+          action: 'Émettre',
+          description:
+            'Crée une action avec son symbole, sa quantité initiale et son prix de référence.',
+          traitement:
+            'Le serveur vérifie l’unicité du symbole puis crée l’instrument et son stock Oracle.',
+          resultat: 'L’instrument apparaît dans la gestion du stock.',
+          icone: 'bi-building-up',
+          confirmation: true,
+        },
+        {
+          action: 'Appliquer la variation',
+          description: 'Augmente ou réduit le stock non vendu de l’instrument.',
+          traitement:
+            'Oracle refuse toute réduction qui toucherait des titres vendus ou réservés dans une offre.',
+          resultat: 'Les quatre indicateurs de stock sont mis à jour avec les valeurs persistées.',
+          icone: 'bi-layers',
+          confirmation: true,
+        },
+        {
+          action: 'Changer le prix',
+          description: 'Met à jour le cours de référence utilisé pour valoriser les portefeuilles.',
+          traitement:
+            'Le nouveau prix positif est validé et enregistré sur l’instrument dans Oracle.',
+          resultat: 'La valorisation non réalisée est recalculée lors du prochain chargement.',
+          icone: 'bi-currency-exchange',
+          confirmation: true,
+        },
+      );
+    }
+    if (role === 'BANK' || role === 'CLIENT') {
+      actions.unshift({
+        action: 'Acheter',
+        description: 'Accepte tout ou partie d’une offre au prix indiqué.',
+        traitement:
+          'Oracle verrouille l’offre, le solde et les positions, puis débite, crédite et transfère les titres dans une seule transaction ACID.',
+        resultat:
+          'La transaction est définitive dans Oracle et sa preuve Fabric passe en traitement.',
+        icone: 'bi-cart-check',
+        confirmation: true,
+      });
+    }
+    return actions;
+  });
   readonly etapesAchatSecurise: readonly EtapePedagogique[] = [
     {
       icone: 'bi-person-check',
@@ -575,100 +647,253 @@ export class MarketComponent implements OnInit {
     quantity: [10, [Validators.required, Validators.min(1)]],
     unitPrice: [10, [Validators.required, Validators.min(0.001)]],
   });
-  ngOnInit() {
+  ngOnInit(): void {
     this.load();
   }
-  load() {
+  load(annoncer = false): void {
     forkJoin({ offers: this.api.offers(), instruments: this.api.instruments() }).subscribe({
       next: (result) => {
         this.offers.set(result.offers);
         this.instruments.set(result.instruments);
+        if (annoncer) {
+          this.notifications.succes(
+            'Marché actualisé',
+            `${result.offers.length} offre(s) ouverte(s) et ${result.instruments.length} instrument(s) chargés.`,
+            'Cette opération effectue uniquement des lectures et ne modifie aucune donnée Oracle.',
+          );
+        }
       },
-      error: (error) => this.showError(error),
+      error: (erreur) =>
+        this.notifications.erreur(
+          'Échec de l’actualisation',
+          erreur,
+          'Les dernières données du marché n’ont pas pu être chargées.',
+        ),
     });
   }
-  ownInstruments() {
+  ownInstruments(): Instrument[] {
     return this.instruments().filter(
       (instrument) => instrument.issuerId === this.auth.user()?.participantId,
     );
   }
-  soldSupply(instrument: Instrument) {
+  soldSupply(instrument: Instrument): number {
     return instrument.issuedSupply - instrument.availablePrimarySupply;
   }
-  freeSupply(instrument: Instrument) {
+  freeSupply(instrument: Instrument): number {
     return instrument.availablePrimarySupply - instrument.reservedPrimarySupply;
   }
-  createInstrument() {
-    if (this.instrumentForm.invalid) return;
-    this.api.createInstrument(this.instrumentForm.getRawValue()).subscribe({
-      next: () => {
-        this.message.set('Instrument créé avec succès.');
+  async createInstrument(): Promise<void> {
+    if (this.instrumentForm.invalid) {
+      this.notifications.erreur(
+        'Instrument non créé',
+        null,
+        'Complétez le symbole, le nom, la quantité et un prix positif.',
+      );
+      return;
+    }
+    const valeurs = this.instrumentForm.getRawValue();
+    const confirmee = await this.confirmation.demander({
+      titre: `Émettre ${valeurs.initialSupply} actions ${valeurs.symbol.toUpperCase()} ?`,
+      message: `L’instrument « ${valeurs.name} » sera créé au prix de référence de ${valeurs.referencePrice} TND.`,
+      consequence:
+        'Oracle créera l’instrument et son stock initial après vérification du rôle et de l’unicité du symbole.',
+      libelleValidation: 'Émettre les actions',
+    });
+    if (!confirmee) return;
+
+    this.api.createInstrument(valeurs).subscribe({
+      next: (instrument) => {
+        this.notifications.succes(
+          'Instrument créé',
+          `${instrument.symbol} est disponible avec ${instrument.issuedSupply} actions émises.`,
+          'L’instrument et son stock initial sont maintenant persistés dans Oracle.',
+        );
+        this.instrumentForm.reset({
+          symbol: '',
+          name: '',
+          initialSupply: 1000,
+          referencePrice: 10,
+        });
         this.load();
       },
-      error: (error) => this.showError(error),
+      error: (erreur) =>
+        this.notifications.erreur('Échec de l’émission', erreur, 'L’instrument n’a pas été créé.'),
     });
   }
-  createOffer() {
-    if (this.offerForm.invalid) return;
-    this.api.createOffer(this.offerForm.getRawValue()).subscribe({
-      next: () => {
-        this.message.set('Offre publiée et quantité réservée.');
+  async createOffer(): Promise<void> {
+    if (this.offerForm.invalid) {
+      this.notifications.erreur(
+        'Offre non publiée',
+        null,
+        'Sélectionnez un instrument, une quantité entière et un prix positif.',
+      );
+      return;
+    }
+    const valeurs = this.offerForm.getRawValue();
+    const instrument = this.instruments().find((element) => element.id === valeurs.instrumentId);
+    const confirmee = await this.confirmation.demander({
+      titre: `Publier une offre de ${valeurs.quantity} actions ?`,
+      message: `${instrument?.symbol ?? 'Instrument sélectionné'} sera proposé à ${valeurs.unitPrice} TND par action.`,
+      consequence:
+        'Le serveur vérifiera la propriété des titres et réservera la quantité dans Oracle avant de rendre l’offre visible.',
+      libelleValidation: 'Publier l’offre',
+    });
+    if (!confirmee) return;
+
+    this.api.createOffer(valeurs).subscribe({
+      next: (offre) => {
+        this.notifications.succes(
+          'Offre publiée',
+          `${offre.remainingQuantity} actions ${offre.instrument.symbol} sont proposées à ${offre.unitPrice} TND.`,
+          'La quantité est réservée : elle ne peut pas être engagée simultanément dans une autre offre.',
+        );
         this.showOffer.set(false);
         this.load();
       },
-      error: (error) => this.showError(error),
+      error: (erreur) =>
+        this.notifications.erreur(
+          'Échec de la publication',
+          erreur,
+          'L’offre n’a pas été publiée et aucun titre n’a été réservé.',
+        ),
     });
   }
-  adjustSupply(id: string, delta: number) {
+  async adjustSupply(id: string, delta: number): Promise<void> {
     if (!Number.isInteger(delta) || delta === 0) {
-      this.message.set('La variation doit être un nombre entier différent de zéro.');
+      this.notifications.erreur(
+        'Variation refusée',
+        null,
+        'La variation doit être un nombre entier différent de zéro.',
+      );
       return;
     }
+    const instrumentInitial = this.instruments().find((instrument) => instrument.id === id);
+    const quantite = Math.abs(delta);
+    const confirmee = await this.confirmation.demander({
+      titre: `${delta > 0 ? 'Émettre' : 'Retirer'} ${quantite} action${quantite > 1 ? 's' : ''} ${instrumentInitial?.symbol ?? ''} ?`,
+      message: `Le stock total passerait de ${instrumentInitial?.issuedSupply ?? 0} à ${(instrumentInitial?.issuedSupply ?? 0) + delta} actions.`,
+      consequence:
+        'Oracle appliquera la variation uniquement si elle ne retire aucune action vendue ou réservée dans une offre ouverte.',
+      libelleValidation: 'Appliquer la variation',
+      danger: delta < 0,
+    });
+    if (!confirmee) return;
+
     this.api.adjustInstrumentSupply(id, delta).subscribe({
       next: (instrument) => {
         this.instruments.update((instruments) =>
           instruments.map((current) => (current.id === instrument.id ? instrument : current)),
         );
-        this.message.set(
-          `${instrument.symbol} : ${instrument.issuedSupply} actions émises, ${this.freeSupply(instrument)} libres à proposer. Les offres ouvertes conservent leur quantité.`,
+        this.notifications.succes(
+          'Stock mis à jour',
+          `${instrument.symbol} compte maintenant ${instrument.issuedSupply} actions émises et ${this.freeSupply(instrument)} libres à proposer.`,
+          `Les ${instrument.reservedPrimarySupply} actions déjà réservées dans les offres ouvertes n’ont pas été modifiées.`,
         );
       },
-      error: (error) => this.showError(error),
+      error: (erreur) =>
+        this.notifications.erreur('Échec de la variation', erreur, 'Le stock n’a pas été modifié.'),
     });
   }
-  changePrice(id: string, price: number) {
+  async changePrice(id: string, price: number): Promise<void> {
     if (!price || price <= 0) {
-      this.message.set('Le prix de référence doit être positif.');
+      this.notifications.erreur(
+        'Prix refusé',
+        null,
+        'Le prix de référence doit être strictement positif.',
+      );
       return;
     }
+    const instrumentInitial = this.instruments().find((instrument) => instrument.id === id);
+    const confirmee = await this.confirmation.demander({
+      titre: `Changer le prix de ${instrumentInitial?.symbol ?? 'cet instrument'} ?`,
+      message: `Le prix de référence passera de ${instrumentInitial?.referencePrice ?? 0} à ${price} TND.`,
+      consequence:
+        'Oracle mettra à jour le cours de référence utilisé pour calculer les gains non réalisés des portefeuilles.',
+      libelleValidation: 'Changer le prix',
+    });
+    if (!confirmee) return;
+
     this.api.changeInstrumentPrice(id, price).subscribe({
-      next: () => {
-        this.message.set('Le prix de référence a été mis à jour.');
-        this.load();
+      next: (instrument) => {
+        this.instruments.update((instruments) =>
+          instruments.map((current) => (current.id === instrument.id ? instrument : current)),
+        );
+        this.notifications.succes(
+          'Prix de référence modifié',
+          `${instrument.symbol} est maintenant valorisé à ${instrument.referencePrice} TND par action.`,
+          'Les portefeuilles utiliseront ce prix pour recalculer leur gain non réalisé.',
+        );
       },
-      error: (error) => this.showError(error),
+      error: (erreur) =>
+        this.notifications.erreur(
+          'Échec du changement de prix',
+          erreur,
+          'Le prix de référence n’a pas été modifié.',
+        ),
     });
   }
-  buy(o: Offer, q: number) {
-    if (!q || q < 1) return;
+  async buy(o: Offer, q: number): Promise<void> {
+    if (!Number.isInteger(q) || q < 1) {
+      this.notifications.erreur(
+        'Achat non lancé',
+        null,
+        'La quantité à acheter doit être un nombre entier positif.',
+      );
+      return;
+    }
+    const confirmee = await this.confirmation.demander({
+      titre: `Acheter ${q} actions ${o.instrument.symbol} ?`,
+      message: `Le montant total sera de ${(q * o.unitPrice).toFixed(3)} ${o.instrument.currency} auprès de ${o.sellerName}.`,
+      consequence:
+        'Oracle verrouillera l’offre et les comptes, débitera l’acheteur, créditera le vendeur, transférera les titres et créera l’événement de preuve dans une seule transaction.',
+      libelleValidation: 'Confirmer l’achat',
+    });
+    if (!confirmee) return;
+
     this.api.execute(o.id, q).subscribe({
-      next: () => {
-        this.message.set('Transaction validée dans Oracle. Preuve blockchain en cours.');
+      next: (transaction) => {
+        this.notifications.succes(
+          'Achat validé dans Oracle',
+          `${transaction.quantity} actions ${transaction.symbol} ont été achetées pour ${transaction.totalAmount} ${transaction.currency}.`,
+          `Transaction ${transaction.id.slice(0, 8)}… créée atomiquement ; la preuve Fabric est maintenant ${transaction.ledgerStatus.toLowerCase()}.`,
+        );
         this.load();
       },
-      error: (error) => this.showError(error),
+      error: (erreur) =>
+        this.notifications.erreur(
+          'Échec de l’achat',
+          erreur,
+          'La transaction a été annulée : aucun débit et aucun transfert de titre n’ont été conservés.',
+        ),
     });
   }
-  cancel(id: string) {
+  async cancel(id: string): Promise<void> {
+    const offre = this.offers().find((element) => element.id === id);
+    const confirmee = await this.confirmation.demander({
+      titre: `Annuler l’offre ${offre?.instrument.symbol ?? ''} ?`,
+      message: `${offre?.remainingQuantity ?? 0} action(s) encore proposées seront retirées du marché.`,
+      consequence:
+        'Oracle fermera le reliquat et libérera les titres réservés. Les achats déjà exécutés resteront inchangés.',
+      libelleValidation: 'Annuler l’offre',
+      danger: true,
+    });
+    if (!confirmee) return;
+
     this.api.cancelOffer(id).subscribe({
-      next: () => {
-        this.message.set('Offre annulée.');
+      next: (offreAnnulee) => {
+        this.notifications.succes(
+          'Offre annulée',
+          `Le reliquat de l’offre ${offreAnnulee.instrument.symbol} a été retiré du marché.`,
+          'Les titres non vendus ont été libérés ; les transactions déjà validées ne sont pas modifiées.',
+        );
         this.load();
       },
-      error: (error) => this.showError(error),
+      error: (erreur) =>
+        this.notifications.erreur(
+          'Échec de l’annulation',
+          erreur,
+          'L’offre est restée ouverte et ses titres restent réservés.',
+        ),
     });
-  }
-  private showError(error: HttpErrorResponse) {
-    this.message.set(error.error?.detail ?? 'L’opération n’a pas pu être réalisée.');
   }
 }

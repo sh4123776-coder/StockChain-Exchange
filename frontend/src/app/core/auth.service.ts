@@ -30,7 +30,11 @@ export class AuthService {
   }
   changePassword(currentPassword: string, newPassword: string): Observable<AuthResponse> {
     return this.http
-      .post<AuthResponse>('/api/v1/auth/change-password', { currentPassword, newPassword }, { withCredentials: true })
+      .post<AuthResponse>(
+        '/api/v1/auth/change-password',
+        { currentPassword, newPassword },
+        { withCredentials: true },
+      )
       .pipe(tap((response) => this.accept(response)));
   }
   logout(): Observable<void> {

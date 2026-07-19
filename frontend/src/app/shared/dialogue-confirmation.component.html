@@ -1,0 +1,38 @@
+@if (confirmation.demande(); as demande) {
+  <div class="fond" role="presentation" (click)="confirmation.annuler()">
+    <section
+      role="alertdialog"
+      aria-modal="true"
+      [attr.aria-labelledby]="'titre-confirmation'"
+      [attr.aria-describedby]="'description-confirmation'"
+      (click)="$event.stopPropagation()"
+    >
+      <span class="icone" [class.danger]="demande.danger">
+        <i
+          class="bi"
+          [class.bi-shield-check]="!demande.danger"
+          [class.bi-exclamation-triangle]="demande.danger"
+        ></i>
+      </span>
+      <p class="eyebrow">CONFIRMATION REQUISE</p>
+      <h2 id="titre-confirmation">{{ demande.titre }}</h2>
+      <p id="description-confirmation" class="message">{{ demande.message }}</p>
+      <div class="consequence">
+        <i class="bi bi-gear-wide-connected"></i>
+        <span><strong>Après confirmation</strong>{{ demande.consequence }}</span>
+      </div>
+      <div class="actions">
+        <button type="button" class="secondaire" (click)="confirmation.annuler()">Annuler</button>
+        <button
+          type="button"
+          class="principal"
+          autofocus
+          [class.danger]="demande.danger"
+          (click)="confirmation.confirmer()"
+        >
+          {{ demande.libelleValidation || 'Confirmer' }}
+        </button>
+      </div>
+    </section>
+  </div>
+}
