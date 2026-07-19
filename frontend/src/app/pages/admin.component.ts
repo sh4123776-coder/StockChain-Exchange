@@ -38,16 +38,27 @@ import { Participant } from '../core/models';
       <section class="form-card">
         <h2>Créer une organisation</h2>
         <form [formGroup]="form" (ngSubmit)="create()">
-          <select formControlName="type">
+          <select formControlName="type" aria-label="Type d'organisation">
             <option value="BANK">Banque</option>
             <option value="COMPANY">Société</option></select
-          ><input formControlName="name" placeholder="Raison sociale" /><input
+          ><input
+            formControlName="name"
+            placeholder="Raison sociale"
+            aria-label="Raison sociale"
+          /><input
             formControlName="registrationCode"
             placeholder="Matricule"
-          /><input type="email" formControlName="email" placeholder="Responsable e-mail" /><input
+            aria-label="Matricule"
+          /><input
+            type="email"
+            formControlName="email"
+            placeholder="Responsable e-mail"
+            aria-label="Adresse e-mail du responsable"
+          /><input
             type="password"
             formControlName="temporaryPassword"
             placeholder="Mot de passe temporaire"
+            aria-label="Mot de passe temporaire"
           /><button>Créer</button>
         </form>
       </section>
@@ -70,10 +81,12 @@ import { Participant } from '../core/models';
           ><span class="status">{{ participantStatusLabel(p.status) }}</span
           ><code>{{ p.id.slice(0, 8) }}…</code
           ><span class="fund"
-            ><input #amount type="number" value="10000" /><button
-              (click)="fund(p, amount.valueAsNumber)"
-            >
-              Créditer</button
+            ><input
+              #amount
+              type="number"
+              value="10000"
+              [attr.aria-label]="'Montant à créditer pour ' + p.displayName"
+            /><button (click)="fund(p, amount.valueAsNumber)">Créditer</button
             ><button class="status-action" (click)="toggleStatus(p)">
               {{ p.status === 'ACTIVE' ? 'Suspendre' : 'Activer' }}
             </button></span
@@ -320,6 +333,69 @@ import { Participant } from '../core/models';
         }
         .row code {
           display: none;
+        }
+      }
+      @media (max-width: 700px) {
+        .page {
+          padding: 24px 16px 36px;
+          overflow: hidden;
+        }
+        header {
+          align-items: stretch;
+          flex-direction: column;
+          gap: 18px;
+        }
+        header button {
+          width: 100%;
+        }
+        h1 {
+          font-size: 30px;
+        }
+        .form-card form {
+          display: grid;
+          grid-template-columns: 1fr;
+        }
+        .form-card input,
+        .form-card select,
+        .form-card button {
+          min-width: 0;
+          width: 100%;
+        }
+        .panel-head {
+          align-items: flex-start;
+          gap: 8px;
+        }
+        .row {
+          grid-template-columns: 1fr auto;
+          gap: 10px 12px;
+          padding: 16px;
+        }
+        .row > span:first-child,
+        .fund {
+          grid-column: 1 / -1;
+        }
+        .fund {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) auto auto;
+        }
+        .fund input {
+          min-width: 0;
+          width: 100%;
+        }
+        .outbox-row {
+          grid-template-columns: 12px minmax(0, 1fr);
+          padding: 14px 16px;
+        }
+        .outbox-row code,
+        .outbox-row .retry {
+          grid-column: 2;
+        }
+        .outbox-row code {
+          max-width: 100%;
+          overflow-wrap: anywhere;
+        }
+        .outbox-row .retry {
+          justify-self: start;
         }
       }
     `,

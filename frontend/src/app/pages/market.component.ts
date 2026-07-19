@@ -16,9 +16,11 @@ import { Instrument, Offer } from '../core/models';
         <h1>Offres disponibles</h1>
         <p>Achetez et publiez des actions à prix fixe, sans découvert.</p>
       </div>
-      <button (click)="showOffer.set(!showOffer())">
-        <i class="bi bi-plus-lg"></i> Publier une offre
-      </button>
+      @if (auth.user()?.role !== 'ADMIN') {
+        <button (click)="showOffer.set(!showOffer())">
+          <i class="bi bi-plus-lg"></i> Publier une offre
+        </button>
+      }
     </header>
     @if (message()) {
       <div class="notice">{{ message() }}</div>
@@ -30,14 +32,25 @@ import { Instrument, Offer } from '../core/models';
           <h2>Créer un instrument</h2>
         </div>
         <form [formGroup]="instrumentForm" (ngSubmit)="createInstrument()">
-          <input formControlName="symbol" placeholder="Symbole" /><input
+          <input
+            formControlName="symbol"
+            placeholder="Symbole"
+            aria-label="Symbole de l'instrument"
+          /><input
             formControlName="name"
             placeholder="Nom de l'action"
-          /><input type="number" formControlName="initialSupply" placeholder="Quantité" /><input
+            aria-label="Nom de l'action"
+          /><input
+            type="number"
+            formControlName="initialSupply"
+            placeholder="Quantité"
+            aria-label="Quantité initiale"
+          /><input
             type="number"
             step=".001"
             formControlName="referencePrice"
             placeholder="Prix"
+            aria-label="Prix de référence"
           /><button>Émettre</button>
         </form>
       </section>
@@ -85,16 +98,22 @@ import { Instrument, Offer } from '../core/models';
           <h2>Réserver des actions</h2>
         </div>
         <form [formGroup]="offerForm" (ngSubmit)="createOffer()">
-          <select formControlName="instrumentId">
+          <select formControlName="instrumentId" aria-label="Instrument à proposer">
             <option value="">Instrument</option>
             @for (i of instruments(); track i.id) {
               <option [value]="i.id">{{ i.symbol }} · {{ i.name }}</option>
             }</select
-          ><input type="number" formControlName="quantity" placeholder="Quantité" /><input
+          ><input
+            type="number"
+            formControlName="quantity"
+            placeholder="Quantité"
+            aria-label="Quantité proposée"
+          /><input
             type="number"
             step=".001"
             formControlName="unitPrice"
             placeholder="Prix unitaire"
+            aria-label="Prix unitaire"
           /><button>Publier</button>
         </form>
       </section>
@@ -130,11 +149,14 @@ import { Instrument, Offer } from '../core/models';
             (auth.user()?.role === 'BANK' || auth.user()?.role === 'CLIENT')
           ) {
             <div class="buy">
-              <input #qty type="number" min="1" [max]="o.remainingQuantity" value="1" /><button
-                (click)="buy(o, qty.valueAsNumber)"
-              >
-                Acheter
-              </button>
+              <input
+                #qty
+                type="number"
+                min="1"
+                [max]="o.remainingQuantity"
+                value="1"
+                [attr.aria-label]="'Quantité à acheter pour ' + o.instrument.symbol"
+              /><button (click)="buy(o, qty.valueAsNumber)">Acheter</button>
             </div>
           } @else if (o.sellerId === auth.user()?.participantId) {
             <button class="cancel" (click)="cancel(o.id)">Annuler l'offre</button>

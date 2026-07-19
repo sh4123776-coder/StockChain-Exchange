@@ -129,6 +129,19 @@ services:
       - chaincode-node-modules:/chaincode/node_modules
     networks: [stockchain-net]
 
+  chaincode-service:
+    build: ../blockchain/chaincode
+    profiles: [fabric]
+    environment:
+      CHAINCODE_ID_FILE: /artifacts/transaction-proof.package-id
+    volumes:
+      - fabric-artifacts:/artifacts:ro
+    depends_on:
+      chaincode-build:
+        condition: service_completed_successfully
+    networks: [stockchain-net]
+    restart: unless-stopped
+
   fabric-init:
     image: hyperledger/fabric-tools:2.5.13
     profiles: [fabric]
@@ -144,6 +157,8 @@ services:
         condition: service_started
       chaincode-build:
         condition: service_completed_successfully
+      chaincode-service:
+        condition: service_started
     volumes:
       - fabric-artifacts:/artifacts
       - ./fabric:/network:ro

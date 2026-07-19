@@ -1,0 +1,9 @@
+node_modules
+.angular
+dist
+coverage
+playwright-report
+test-results
+.idea
+.vscode
+*.log

@@ -49,7 +49,8 @@ import { Trade } from '../core/models';
                 }}</strong
                 ><code>{{ verification()?.payloadHash }}</code
                 ><small
-                  >Transaction Fabric : {{ verification()?.fabricTransactionId || 'en attente' }}</small
+                  >Transaction Fabric :
+                  {{ verification()?.fabricTransactionId || 'en attente' }}</small
                 >
               </div>
             }
@@ -207,6 +208,60 @@ import { Trade } from '../core/models';
       .empty i {
         font-size: 38px;
       }
+      @media (max-width: 700px) {
+        .page {
+          max-width: none;
+          padding: 24px 16px 36px;
+        }
+        h1 {
+          font-size: 30px;
+        }
+        .timeline {
+          margin-top: 24px;
+        }
+        .timeline article {
+          grid-template-columns: 28px minmax(0, 1fr);
+          gap: 8px;
+        }
+        .timeline article:not(:last-child):before {
+          left: 13px;
+          top: 28px;
+        }
+        .dot {
+          border-width: 3px;
+          height: 28px;
+          width: 28px;
+        }
+        .trade {
+          min-width: 0;
+          padding: 14px;
+        }
+        .head {
+          align-items: flex-start;
+          flex-direction: column;
+          gap: 10px;
+        }
+        .head > div {
+          align-items: flex-start;
+          display: grid;
+          gap: 8px;
+          width: 100%;
+        }
+        .head strong,
+        .trade > p,
+        .proof small {
+          overflow-wrap: anywhere;
+        }
+        .meta {
+          align-items: stretch;
+          flex-direction: column;
+          gap: 8px;
+        }
+        .meta button {
+          margin-left: 0;
+          width: 100%;
+        }
+      }
     `,
   ],
 })
@@ -237,16 +292,14 @@ export class TradesComponent implements OnInit {
   }
   verify(t: Trade) {
     this.selected.set(t.id);
-    this.api
-      .verify(t.id)
-      .subscribe({
-        next: (r) => this.verification.set(r),
-        error: () =>
-          this.verification.set({
-            valid: false,
-            payloadHash: t.payloadHash ?? '',
-            fabricTransactionId: t.fabricTransactionId ?? '',
-          }),
-      });
+    this.api.verify(t.id).subscribe({
+      next: (r) => this.verification.set(r),
+      error: () =>
+        this.verification.set({
+          valid: false,
+          payloadHash: t.payloadHash ?? '',
+          fabricTransactionId: t.fabricTransactionId ?? '',
+        }),
+    });
   }
 }

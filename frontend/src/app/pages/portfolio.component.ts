@@ -19,9 +19,7 @@ import { Portfolio } from '../core/models';
         }}</strong>
         <p>
           Espèces incluses ·
-          {{
-            data()?.cashBalance | currency: data()?.currency : 'symbol' : '1.3-3' : 'fr'
-          }}
+          {{ data()?.cashBalance | currency: data()?.currency : 'symbol' : '1.3-3' : 'fr' }}
           disponibles
         </p>
       </div>
@@ -188,6 +186,36 @@ import { Portfolio } from '../core/models';
         .row span:nth-child(4),
         .row span:nth-child(5) {
           display: none;
+        }
+      }
+      @media (max-width: 700px) {
+        .page {
+          padding: 24px 16px 36px;
+        }
+        h1 {
+          font-size: 30px;
+        }
+        .hero {
+          align-items: flex-start;
+          flex-direction: column;
+          gap: 18px;
+          padding: 22px;
+        }
+        .hero strong {
+          font-size: 28px;
+        }
+        .performance {
+          text-align: left;
+        }
+        .row {
+          grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+          padding: 16px;
+        }
+        .row .instrument {
+          grid-column: 1 / -1;
+        }
+        .empty {
+          padding: 48px 20px;
         }
       }
     `,

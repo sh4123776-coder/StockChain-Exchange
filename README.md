@@ -15,15 +15,17 @@ StockChain Exchange est une plateforme PFE de démonstration pour l’émission 
 
 1. Copier `.env.example` vers `.env` et remplacer tous les secrets de démonstration.
 2. Démarrer Docker Desktop.
-3. Lancer `docker compose up --build` pour Oracle et l’adaptateur local de preuve.
+3. Lancer `docker compose up -d --build` pour Oracle et l’adaptateur local de preuve.
 4. Ouvrir `http://localhost:8080`.
 
 Pour activer le réseau Hyperledger Fabric complet :
 
 ```powershell
 $env:BACKEND_PROFILES='oracle,fabric'
-docker compose --profile fabric up --build
+docker compose --profile fabric up -d --build
 ```
+
+Le premier démarrage d’Oracle peut prendre plusieurs minutes. Attendre que `docker compose ps` indique `healthy` pour Oracle, les deux backends et le frontend. Le service `fabric-init` est un initialiseur ponctuel : son état normal après succès est `Exited (0)`.
 
 Le compte administrateur initial est `admin@stockchain.tn`. Son mot de passe provient de `DEMO_ADMIN_PASSWORD` et doit obligatoirement être remplacé lors de la première connexion.
 
@@ -50,6 +52,12 @@ Pour lancer la recette automatisée complète sur un poste équipé des prérequ
 
 ```powershell
 .\scripts\verify.ps1
+```
+
+Une fois le profil Docker complet démarré, le parcours métier et Fabric réel se vérifient avec :
+
+```powershell
+.\scripts\test-parcours-docker.ps1
 ```
 
 ## Documentation de référence

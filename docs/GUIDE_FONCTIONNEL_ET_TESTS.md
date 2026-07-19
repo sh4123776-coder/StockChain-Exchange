@@ -2,6 +2,15 @@
 
 Ce document est la référence de recette de StockChain Exchange. Il décrit le comportement attendu, le démarrage, les comptes, le scénario fonctionnel complet, les pannes simulées et les commandes de vérification.
 
+## Architecture en une minute
+
+- Angular et Nginx fournissent une interface française, responsive et accessible sur `http://localhost:8080`.
+- Nginx répartit les appels vers deux backends Spring Boot sans exposer les jetons de rafraîchissement au code JavaScript.
+- Oracle `23.26.1-slim` est la source transactionnelle de vérité et Flyway possède le schéma.
+- La boîte d’envoi est créée dans la même transaction Oracle que l’achat, puis traitée après validation.
+- Hyperledger Fabric 2.5 conserve uniquement une preuve pseudonymisée. Le contrat TypeScript fonctionne comme service externe et exige l’approbation de deux organisations sur trois.
+- Le backend est séparé en modules `identity`, `admin`, `market`, `trading`, `ledger` et `audit` ; les contrôleurs ne contiennent pas la logique financière.
+
 ## 1. Fonctionnalités par acteur
 
 ### Administrateur
@@ -69,7 +78,7 @@ Modifier au minimum `DEMO_ADMIN_PASSWORD`, `DB_PASSWORD` et `ORACLE_PASSWORD`. A
 ### Profil standard : Oracle avec preuve locale
 
 ```powershell
-docker compose up --build
+docker compose up -d --build
 ```
 
 Ce profil démarre Oracle, deux répliques backend, Nginx/Angular et l’adaptateur de preuve local. Il est adapté à la recette fonctionnelle rapide.
@@ -78,16 +87,19 @@ Ce profil démarre Oracle, deux répliques backend, Nginx/Angular et l’adaptat
 
 ```powershell
 $env:BACKEND_PROFILES='oracle,fabric'
-docker compose --profile fabric up --build
+docker compose --profile fabric up -d --build
 ```
 
-Ce profil ajoute l’ordonnanceur, les pairs Banque/Société/Régulateur, le canal `stockchain`, le contrat `transaction-proof` et la passerelle Fabric.
+Ce profil ajoute l’ordonnanceur, les pairs Banque/Société/Régulateur, le canal `stockchain`, le contrat `transaction-proof` exécuté comme service externe et la passerelle Fabric. La valeur de `BACKEND_PROFILES` doit être fournie à chaque recréation des backends, ou enregistrée dans le fichier `.env` pour la durée de la démonstration.
+
+Le premier démarrage d’Oracle peut prendre plusieurs minutes. Ne pas interrompre l’initialisation tant que son état n’est pas `healthy`. `fabric-init` est volontairement ponctuel et doit finir avec le code `0`.
 
 Contrôler l’état :
 
 ```powershell
 docker compose ps
 Invoke-RestMethod http://localhost:8080/actuator/health
+Invoke-WebRequest http://localhost:8080/v3/api-docs
 ```
 
 Le résultat de santé doit être `UP`. L’application est disponible sur `http://localhost:8080` et Swagger sur `http://localhost:8080/swagger-ui.html`.
@@ -173,15 +185,37 @@ Arrêter un seul pair Fabric et effectuer une nouvelle transaction. La politique
 
 ### Résilience d’une réplique API
 
-Arrêter `backend-1`, actualiser plusieurs fois l’application et effectuer une lecture. Nginx doit router vers `backend-2`. Cette démonstration ne couvre pas une panne Oracle.
+Arrêter `backend-1`, actualiser plusieurs fois l’application et effectuer une lecture. Nginx retente les lectures sur `backend-2` avec un délai de connexion borné. Cette démonstration ne couvre pas une panne Oracle.
 
 ## 7. Vérifications automatisées
+
+### Parcours réel dans Docker
+
+Après le démarrage du profil complet, cette commande crée un jeu d’acteurs isolé et teste automatiquement le parcours principal sur Oracle et Fabric réels :
+
+```powershell
+.\scripts\test-parcours-docker.ps1
+```
+
+Elle contrôle la santé, le changement du mot de passe initial, la création et le financement des acteurs, l’émission, l’achat primaire, la revente au client, le portefeuille, le rollback, le rejeu idempotent, le conflit d’idempotence, deux achats concurrents de la dernière action et la vérification des preuves Fabric. Chaque exécution utilise un suffixe unique et peut donc être rejouée sur le même volume Oracle.
+
+Si le mot de passe administrateur initial a déjà été remplacé par une autre valeur, le fournir explicitement :
+
+```powershell
+.\scripts\test-parcours-docker.ps1 `
+  -MotDePasseAdminInitial '<mot-de-passe-actuel>' `
+  -MotDePasseAdminFinal '<même-mot-de-passe-ou-nouvelle-valeur>'
+```
+
+### Tests de code et de construction
 
 La commande suivante enchaîne les tests backend, frontend, Playwright, contrat Fabric et validation Compose :
 
 ```powershell
 .\scripts\verify.ps1
 ```
+
+Si Java 21 ou Node.js 24.15 n’est pas installé localement, le script exécute automatiquement les tests concernés dans les images officielles du projet. Dans ce cas, la plateforme Docker doit déjà répondre sur le port `8080` afin que Playwright teste l’application construite.
 
 ### Backend
 
@@ -231,6 +265,14 @@ docker compose --profile fabric config --quiet
 ```
 
 Cette commande valide la fusion des fichiers Compose sans démarrer les conteneurs.
+
+Pour revérifier que l’initialisation Fabric est idempotente :
+
+```powershell
+docker compose --profile fabric up --force-recreate fabric-init
+```
+
+Le conteneur doit finir avec le code `0`, y compris lorsque le canal et le contrat existent déjà.
 
 ### Charge de 100 acheteurs
 

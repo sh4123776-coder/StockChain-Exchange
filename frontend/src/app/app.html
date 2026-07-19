@@ -30,7 +30,7 @@
           <strong>{{ auth.user()?.displayName }}</strong
           ><small>{{ auth.roleLabel() }}</small>
         </div>
-        <button type="button" title="Déconnexion" (click)="logout()">
+        <button type="button" title="Déconnexion" aria-label="Se déconnecter" (click)="logout()">
           <i class="bi bi-box-arrow-right"></i>
         </button>
       </div>

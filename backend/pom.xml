@@ -30,6 +30,7 @@
 		<java.version>21</java.version>
 		<spring-modulith.version>2.1.0</spring-modulith.version>
 		<fabric-gateway.version>1.11.0</fabric-gateway.version>
+		<grpc.version>1.80.0</grpc.version>
 		<springdoc.version>3.0.3</springdoc.version>
 	</properties>
 	<dependencies>
@@ -78,10 +79,6 @@
 			<artifactId>spring-modulith-starter-core</artifactId>
 		</dependency>
 		<dependency>
-			<groupId>org.springframework.modulith</groupId>
-			<artifactId>spring-modulith-starter-jpa</artifactId>
-		</dependency>
-		<dependency>
 			<groupId>org.springdoc</groupId>
 			<artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
 			<version>${springdoc.version}</version>
@@ -92,8 +89,23 @@
 			<version>${fabric-gateway.version}</version>
 		</dependency>
 		<dependency>
+			<groupId>io.grpc</groupId>
+			<artifactId>grpc-netty-shaded</artifactId>
+			<version>${grpc.version}</version>
+		</dependency>
+		<dependency>
 			<groupId>org.bouncycastle</groupId>
 			<artifactId>bcprov-jdk18on</artifactId>
+			<version>1.85</version>
+		</dependency>
+		<dependency>
+			<groupId>org.bouncycastle</groupId>
+			<artifactId>bcpkix-jdk18on</artifactId>
+			<version>1.85</version>
+		</dependency>
+		<dependency>
+			<groupId>org.bouncycastle</groupId>
+			<artifactId>bcutil-jdk18on</artifactId>
 			<version>1.85</version>
 		</dependency>
 
