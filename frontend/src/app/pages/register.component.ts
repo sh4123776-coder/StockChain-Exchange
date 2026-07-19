@@ -1,10 +1,11 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { AuthService } from '../core/auth.service';
 import { ConfirmationService } from '../core/confirmation.service';
 import { NotificationService } from '../core/notification.service';
+import { BankOption } from '../core/models';
 import { ActionTechnique, GuideActionsComponent } from '../shared/guide-actions.component';
 @Component({
   standalone: true,
@@ -29,6 +30,16 @@ import { ActionTechnique, GuideActionsComponent } from '../shared/guide-actions.
             type="password"
             formControlName="password"
             placeholder="10 caractères minimum" /></label
+        ><label
+          >Banque courtier et conservateur
+          <select formControlName="bankId">
+            <option value="" disabled>Sélectionnez votre banque</option>
+            @for (bank of banks(); track bank.id) {
+              <option [value]="bank.id">{{ bank.name }}</option>
+            }
+          </select>
+          <small>Cette banque traitera vos dépôts, retraits et la conservation de votre compte.</small>
+        </label
         ><button [disabled]="form.invalid || loading()">
           {{ loading() ? 'Création…' : 'Créer mon compte' }}
         </button>
@@ -92,7 +103,8 @@ import { ActionTechnique, GuideActionsComponent } from '../shared/guide-actions.
         font-weight: 700;
         margin: 17px 0;
       }
-      input {
+      input,
+      select {
         display: block;
         width: 100%;
         margin-top: 7px;
@@ -101,8 +113,16 @@ import { ActionTechnique, GuideActionsComponent } from '../shared/guide-actions.
         padding: 13px;
         outline: 0;
       }
-      input:focus {
+      input:focus,
+      select:focus {
         border-color: #16b979;
+      }
+      label small {
+        display: block;
+        margin-top: 6px;
+        color: #6b7b78;
+        font-weight: 500;
+        line-height: 1.4;
       }
       button {
         width: 100%;
@@ -117,20 +137,21 @@ import { ActionTechnique, GuideActionsComponent } from '../shared/guide-actions.
     `,
   ],
 })
-export class RegisterComponent {
+export class RegisterComponent implements OnInit {
   private fb = inject(FormBuilder);
   private auth = inject(AuthService);
   private router = inject(Router);
   private confirmation = inject(ConfirmationService);
   private notifications = inject(NotificationService);
   loading = signal(false);
+  banks = signal<BankOption[]>([]);
   readonly actionsInscription: readonly ActionTechnique[] = [
     {
       action: 'Créer mon compte',
       description: 'Crée un profil investisseur et son portefeuille de liquidités.',
       traitement:
-        'Le serveur valide les champs, refuse les e-mails déjà utilisés, hache le mot de passe avec Argon2id et crée le participant dans Oracle.',
-      resultat: 'La session est ouverte et une notification persistante confirme la création.',
+        'Le serveur vérifie la banque active, hache le mot de passe avec Argon2id et crée séparément le profil, le compte client et son rattachement de conservation.',
+      resultat: 'La session est ouverte avec un compte espèces client initialement vide.',
       icone: 'bi-person-check',
       confirmation: true,
     },
@@ -146,29 +167,42 @@ export class RegisterComponent {
     name: ['', [Validators.required, Validators.maxLength(120)]],
     email: ['', [Validators.required, Validators.email]],
     password: ['', [Validators.required, Validators.minLength(10)]],
+    bankId: ['', [Validators.required]],
   });
+  ngOnInit(): void {
+    this.auth.banks().subscribe({
+      next: (banks) => this.banks.set(banks),
+      error: (erreur) =>
+        this.notifications.erreur(
+          'Banques indisponibles',
+          erreur,
+          'La liste des banques actives n’a pas pu être chargée.',
+        ),
+    });
+  }
   async submit(): Promise<void> {
     if (this.form.invalid) {
       this.notifications.erreur(
         'Inscription non lancée',
         null,
-        'Complétez le nom, une adresse e-mail valide et un mot de passe d’au moins 10 caractères.',
+        'Complétez le nom, une adresse e-mail valide, le mot de passe et choisissez une banque.',
       );
       return;
     }
     const valeurs = this.form.getRawValue();
+    const banque = this.banks().find((item) => item.id === valeurs.bankId);
     const confirmee = await this.confirmation.demander({
       titre: `Créer le compte de ${valeurs.name} ?`,
-      message: `Le profil investisseur utilisera l’adresse ${valeurs.email}.`,
+      message: `Le profil investisseur utilisera l’adresse ${valeurs.email} et sera rattaché à ${banque?.name ?? 'la banque sélectionnée'}.`,
       consequence:
-        'Oracle créera le participant, son compte de liquidités et son accès sécurisé ; le mot de passe sera uniquement conservé sous forme hachée.',
+        'Oracle créera un compte espèces client séparé du compte propriétaire de la banque ; le mot de passe sera uniquement conservé sous forme hachée.',
       libelleValidation: 'Créer mon compte',
     });
     if (!confirmee) return;
 
     this.loading.set(true);
     this.auth
-      .register(valeurs.name, valeurs.email, valeurs.password)
+      .register(valeurs.name, valeurs.email, valeurs.password, valeurs.bankId)
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe({
         next: (reponse) => {

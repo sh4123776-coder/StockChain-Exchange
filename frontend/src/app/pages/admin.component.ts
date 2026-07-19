@@ -18,7 +18,7 @@ import { ActionTechnique, GuideActionsComponent } from '../shared/guide-actions.
       <div>
         <p class="eyebrow">GOUVERNANCE</p>
         <h1>Administration</h1>
-        <p>Participants, allocation de liquidités et santé de l'ancrage.</p>
+        <p>Participants, comptes propriétaires, règlement bancaire et santé de l'ancrage.</p>
       </div>
       <button (click)="showForm.set(!showForm())">
         <i class="bi bi-building-add"></i> Nouvelle organisation
@@ -93,13 +93,15 @@ import { ActionTechnique, GuideActionsComponent } from '../shared/guide-actions.
           ><span class="status">{{ participantStatusLabel(p.status) }}</span
           ><code>{{ p.id.slice(0, 8) }}…</code
           ><span class="fund"
-            ><input
-              #amount
-              type="number"
-              value="10000"
-              [attr.aria-label]="'Montant à créditer pour ' + p.displayName"
-            /><button (click)="fund(p, amount.valueAsNumber)">Créditer</button
-            ><button class="status-action" (click)="toggleStatus(p)">
+            >@if (p.type === 'BANK' || p.type === 'COMPANY') {
+              <input #amount type="number" value="10000" [attr.aria-label]="'Montant propriétaire pour ' + p.displayName" />
+              <button (click)="fund(p, amount.valueAsNumber)">Compte propre</button>
+            }
+            @if (p.type === 'BANK') {
+              <input #settlementAmount type="number" value="25000" [attr.aria-label]="'Montant de règlement pour ' + p.displayName" />
+              <button class="settlement" (click)="fundSettlement(p, settlementAmount.valueAsNumber)">Règlement</button>
+            }
+            <button class="status-action" (click)="toggleStatus(p)">
               {{ p.status === 'ACTIVE' ? 'Suspendre' : 'Activer' }}
             </button></span
           >
@@ -427,10 +429,10 @@ export class AdminComponent implements OnInit {
     },
     {
       action: 'Créditer',
-      description: 'Ajoute des liquidités au portefeuille sélectionné.',
+      description: 'Initialise séparément le compte propre ou le compte de règlement d’une organisation.',
       traitement:
-        'Oracle inscrit une écriture de caisse append-only et met à jour le solde dans la même transaction auditée.',
-      resultat: 'Une notification distincte précise le participant et le montant crédité.',
+        'Oracle inscrit une écriture append-only dans le journal correspondant. Le financement direct des clients est interdit.',
+      resultat: 'Le compte choisi est crédité sans mélanger fonds propriétaires et fonds de règlement.',
       icone: 'bi-cash-coin',
       confirmation: true,
     },
@@ -459,7 +461,7 @@ export class AdminComponent implements OnInit {
       etiquette: 'Gouvernance',
       titre: 'Les privilèges sont contrôlés',
       description:
-        'Création, financement, suspension et relance sont réservés au rôle Administrateur et audités.',
+        'Création, initialisation, suspension et relance sont réservées au rôle Administrateur et auditées.',
     },
     {
       icone: 'bi-inboxes',
@@ -586,20 +588,20 @@ export class AdminComponent implements OnInit {
       return;
     }
     const confirmee = await this.confirmation.demander({
-      titre: `Créditer ${p.displayName} ?`,
-      message: `${amount} TND seront ajoutés à son compte de liquidités.`,
+      titre: `Initialiser le compte propre de ${p.displayName} ?`,
+      message: `${amount} TND seront ajoutés à sa liquidité propriétaire.`,
       consequence:
-        'Oracle ajoutera une écriture de caisse immuable et recalculera le solde dans une transaction auditée.',
-      libelleValidation: 'Créditer le compte',
+        'Cette liquidité sert aux achats et ventes propres de l’organisation, jamais aux dépôts des clients.',
+      libelleValidation: 'Initialiser le compte',
     });
     if (!confirmee) return;
 
     this.api.fund(p.id, amount).subscribe({
       next: () =>
         this.notifications.succes(
-          'Liquidités créditées',
-          `${p.displayName} a reçu ${amount} TND.`,
-          'Une nouvelle écriture de caisse append-only justifie cette variation de solde.',
+          'Compte propre initialisé',
+          `${p.displayName} dispose de ${amount} TND supplémentaires pour ses opérations propres.`,
+          'Une écriture BOOTSTRAP_FUNDING justifie cette variation.',
         ),
       error: (erreur) =>
         this.notifications.erreur(
@@ -607,6 +609,31 @@ export class AdminComponent implements OnInit {
           erreur,
           'Le solde du participant n’a pas été modifié.',
         ),
+    });
+  }
+  async fundSettlement(p: Participant, amount: number): Promise<void> {
+    if (!amount || amount <= 0) {
+      this.notifications.erreur('Initialisation non appliquée', null, 'Le montant doit être strictement positif.');
+      return;
+    }
+    const confirmee = await this.confirmation.demander({
+      titre: `Initialiser le règlement de ${p.displayName} ?`,
+      message: `${amount} TND alimenteront le compte utilisé pour traiter les dépôts et retraits.`,
+      consequence: 'Le compte propriétaire de la banque restera strictement inchangé.',
+      libelleValidation: 'Initialiser le règlement',
+    });
+    if (!confirmee) return;
+    this.api.fundSettlement(p.id, amount).subscribe({
+      next: () => this.notifications.succes(
+        'Compte de règlement initialisé',
+        `${amount} TND peuvent maintenant couvrir les demandes de dépôt de ${p.displayName}.`,
+        'La liquidité propriétaire et les fonds clients restent séparés.',
+      ),
+      error: (erreur) => this.notifications.erreur(
+        'Échec de l’initialisation',
+        erreur,
+        'Le compte de règlement n’a pas été modifié.',
+      ),
     });
   }
   async toggleStatus(p: Participant): Promise<void> {

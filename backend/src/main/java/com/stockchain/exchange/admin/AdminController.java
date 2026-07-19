@@ -6,6 +6,7 @@ import com.stockchain.exchange.common.DomainTypes.ParticipantType;
 import com.stockchain.exchange.identity.CurrentActor;
 import com.stockchain.exchange.identity.Participant;
 import com.stockchain.exchange.trading.CashAccount;
+import com.stockchain.exchange.funding.SettlementAccount;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Email;
@@ -51,6 +52,12 @@ public class AdminController {
         return service.fund(actor.participantId(), id, request.amount());
     }
 
+    @PostMapping("/banks/{id}/settlement-funding")
+    SettlementAccount fundSettlement(@PathVariable String id, @Valid @RequestBody FundingRequest request) {
+        var actor = current.get(); actor.require(ParticipantType.ADMIN);
+        return service.fundSettlement(actor.participantId(), id, request.amount());
+    }
+
     @GetMapping("/audit")
     List<AuditEvent> audit() { current.get().require(ParticipantType.ADMIN); return service.audit(); }
 
@@ -60,4 +67,3 @@ public class AdminController {
     record StatusRequest(@NotNull ParticipantStatus status) {}
     record FundingRequest(@NotNull @DecimalMin("0.0001") BigDecimal amount) {}
 }
-

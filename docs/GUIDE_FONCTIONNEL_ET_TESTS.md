@@ -4,12 +4,12 @@ Ce document est la référence de recette de StockChain Exchange. Il décrit le 
 
 ## Architecture en une minute
 
-- Angular et Nginx fournissent une interface française, responsive et accessible sur `http://localhost:8080`.
+- Angular et Nginx fournissent une interface responsive et accessible sur `http://localhost:8080`.
 - Nginx répartit les appels vers deux backends Spring Boot sans exposer les jetons de rafraîchissement au code JavaScript.
 - Oracle `23.26.1-slim` est la source transactionnelle de vérité et Flyway possède le schéma.
 - La boîte d’envoi est créée dans la même transaction Oracle que l’achat, puis traitée après validation.
 - Hyperledger Fabric 2.5 conserve uniquement une preuve pseudonymisée. Le contrat TypeScript fonctionne comme service externe et exige l’approbation de deux organisations sur trois.
-- Le backend est séparé en modules `identity`, `admin`, `market`, `trading`, `ledger` et `audit` ; les contrôleurs ne contiennent pas la logique financière.
+- Le backend est séparé en modules `identity`, `admin`, `funding`, `market`, `trading`, `ledger` et `audit` ; les contrôleurs ne contiennent pas la logique financière.
 
 ## 1. Fonctionnalités par acteur
 
@@ -18,7 +18,7 @@ Ce document est la référence de recette de StockChain Exchange. Il décrit le 
 - Se connecter avec le compte initial et remplacer obligatoirement le mot de passe temporaire.
 - Créer des sociétés et des banques avec un responsable et un mot de passe temporaire.
 - Activer ou suspendre un participant.
-- Créditer un compte avec des TND simulés.
+- Initialiser les comptes propriétaires des banques et sociétés ainsi que les comptes de règlement bancaires.
 - Consulter les participants, l’audit et les événements de preuve.
 - Relancer manuellement une preuve en échec ou en lettre morte.
 
@@ -32,6 +32,9 @@ Ce document est la référence de recette de StockChain Exchange. Il décrit le 
 
 ### Banque
 
+- Agir comme courtier/conservateur de ses clients tout en séparant ses opérations propres.
+- Approuver ou rejeter les demandes de dépôt et retrait de ses clients.
+- Accepter ou refuser un transfert de conservation depuis une autre banque.
 - Consulter les offres primaires et secondaires accessibles.
 - Acheter tout ou partie d’une offre sans dépasser son solde.
 - Consulter espèces, positions, coût moyen et historique.
@@ -40,9 +43,11 @@ Ce document est la référence de recette de StockChain Exchange. Il décrit le 
 
 ### Client
 
-- S’inscrire librement avec un mot de passe personnel.
+- S’inscrire avec un mot de passe personnel et choisir une banque active.
+- Demander un dépôt ou un retrait puis suivre son traitement.
+- Demander un changement de banque sans vendre ses positions.
 - Consulter le marché secondaire.
-- Acheter des actions après financement de démonstration.
+- Acheter des actions avec le solde approuvé par sa banque.
 - Consulter quantité, quantité réservée, coût moyen pondéré et résultats.
 - Revendre tout ou partie d’une position à une banque ou à un autre client.
 - Ouvrir une transaction et vérifier sa preuve Fabric.
@@ -52,6 +57,9 @@ Ce document est la référence de recette de StockChain Exchange. Il décrit le 
 - Les sociétés vendent le marché primaire uniquement aux banques.
 - Les banques et clients ne peuvent vendre que leurs quantités libres ; aucune vente à découvert n’est autorisée.
 - Aucun compte espèces ne peut devenir négatif.
+- Le compte propriétaire d’une banque ne finance jamais directement un dépôt client.
+- Les comptes client, cantonné et de règlement sont verrouillés et mis à jour ensemble lors d’une approbation.
+- Les dépôts, retraits et changements de banque restent dans Oracle et ne produisent pas de preuve Fabric.
 - Une offre accepte des exécutions partielles et passe de `ouverte` à `partiellement exécutée`, puis `exécutée`.
 - Une clé `Idempotency-Key` identique avec la même demande renvoie la transaction initiale. Une demande différente avec cette clé renvoie HTTP 409.
 - Toutes les écritures espèces et titres sont immuables. Les instantanés de solde et de position sont mis à jour dans la même transaction.
@@ -71,26 +79,27 @@ Copier la configuration :
 Copy-Item .env.example .env
 ```
 
-Modifier au minimum `DEMO_ADMIN_PASSWORD`, `DB_PASSWORD` et `ORACLE_PASSWORD`. Aucun secret réel ne doit être ajouté au dépôt.
+Pour reproduire le scénario français fourni, conserver les valeurs de `.env.example` et ne créer aucun nouveau compte. Dans un déploiement partagé ou permanent, remplacer les secrets avant de publier l’environnement ; aucun secret réel ne doit être ajouté au dépôt.
 
 ## 4. Profils d’exécution
 
 ### Profil standard : Oracle avec preuve locale
 
 ```powershell
+$env:BACKEND_PROFILES='oracle'
 docker compose up -d --build
+Remove-Item Env:BACKEND_PROFILES
 ```
 
-Ce profil démarre Oracle, deux répliques backend, Nginx/Angular et l’adaptateur de preuve local. Il est adapté à la recette fonctionnelle rapide.
+Ce profil optionnel démarre Oracle, deux répliques backend, Nginx/Angular et l’adaptateur de preuve local. Il est adapté à une recette rapide sans Fabric. Pour la démonstration complète, utiliser le profil Fabric ci-dessous.
 
 ### Profil complet : Oracle et Hyperledger Fabric
 
 ```powershell
-$env:BACKEND_PROFILES='oracle,fabric'
 docker compose --profile fabric up -d --build
 ```
 
-Ce profil ajoute l’ordonnanceur, les pairs Banque/Société/Régulateur, le canal `stockchain`, le contrat `transaction-proof` exécuté comme service externe et la passerelle Fabric. La valeur de `BACKEND_PROFILES` doit être fournie à chaque recréation des backends, ou enregistrée dans le fichier `.env` pour la durée de la démonstration.
+Le fichier `.env.example` active déjà `BACKEND_PROFILES=oracle,fabric`. Ce profil ajoute l’ordonnanceur, les pairs Banque/Société/Régulateur, le canal `stockchain`, le contrat `transaction-proof` exécuté comme service externe et la passerelle Fabric.
 
 Le premier démarrage d’Oracle peut prendre plusieurs minutes. Ne pas interrompre l’initialisation tant que son état n’est pas `healthy`. `fabric-init` est volontairement ponctuel et doit finir avec le code `0`.
 
@@ -112,7 +121,7 @@ Le résultat de santé doit être `UP`. L’application est disponible sur `http
 2. Vérifier que l’application impose le changement de mot de passe.
 3. Créer une société « Carthage Industries » et deux banques.
 4. Se connecter une première fois à chaque organisation et remplacer son mot de passe temporaire.
-5. Créditer chaque banque de `50 000 TND`.
+5. Initialiser pour chaque banque `50 000 TND` sur le compte propre et `20 000 TND` sur le compte de règlement.
 
 Résultats attendus : les comptes actifs apparaissent dans l’administration, les actions sont auditées et toute route métier appelée avant le changement du mot de passe renvoie `PASSWORD_CHANGE_REQUIRED`.
 
@@ -133,17 +142,24 @@ Résultats attendus : `500` actions sont réservées dans le primaire et l’off
 
 Résultats attendus : le débit acheteur, le crédit vendeur, la quantité, l’offre, la transaction, l’audit et la boîte d’envoi changent ensemble.
 
-### Étape D — revente au client
+### Étape D — ouverture et financement du compte client
+
+1. Créer un client depuis l’écran d’inscription et sélectionner la première banque.
+2. Ouvrir **Financement** et demander un dépôt de `5 000 TND`.
+3. Se connecter comme banque, ouvrir **Financement** et approuver la demande.
+4. Vérifier les trois soldes affichés.
+
+Résultats attendus : le compte de règlement bancaire baisse de `5 000 TND`, le compte espèces client et les fonds cantonnés augmentent chacun de `5 000 TND`, tandis que le compte propriétaire de la banque reste strictement inchangé.
+
+### Étape E — revente au client
 
 1. La banque publie une offre de `40 CARTH` à `12 TND`.
-2. Créer un client depuis l’écran d’inscription.
-3. Comme administrateur, créditer ce client de `5 000 TND`.
-4. Le client achète `25` actions.
-5. Modifier le prix de référence de `10` à `13 TND` depuis la société.
+2. Le client achète `25` actions.
+3. Modifier le prix de référence de `10` à `13 TND` depuis la société.
 
 Résultats attendus : le client détient `25` actions au coût moyen de `12 TND` et son résultat non réalisé vaut `(13 − 12) × 25 = 25 TND`. La banque conserve le reliquat et enregistre son résultat réalisé.
 
-### Étape E — preuve blockchain
+### Étape F — preuve blockchain
 
 1. Ouvrir l’historique du client.
 2. Attendre l’état « Preuve confirmée ».
@@ -168,6 +184,12 @@ Envoyer deux fois la même exécution avec la même clé. La seconde réponse do
 Créer une offre avec une seule action puis lancer deux achats simultanés depuis deux banques. Une seule transaction doit réussir. La quantité totale attribuée vaut exactement un et les soldes restent cohérents.
 
 Le test automatisé correspondant est `TradingConcurrencyIntegrationTests`.
+
+### Séparation des comptes et traitement unique
+
+Créer une demande de dépôt puis vérifier qu’une autre banque ne peut ni la lire comme sienne ni la traiter. Approuver deux fois la même demande : la seconde tentative doit renvoyer `REQUEST_NOT_PENDING`. Tenter ensuite un retrait supérieur au solde disponible.
+
+Résultats attendus : aucun compte propriétaire n’est modifié, aucune balance ne devient négative et chaque refus possède un code métier explicite. Le test automatisé correspondant est `FundingFlowIntegrationTests`.
 
 ### Panne Fabric et reprise
 
@@ -197,7 +219,7 @@ Après le démarrage du profil complet, cette commande crée un jeu d’acteurs 
 .\scripts\test-parcours-docker.ps1
 ```
 
-Elle contrôle la santé, le changement du mot de passe initial, la création et le financement des acteurs, l’émission, l’achat primaire, la revente au client, le portefeuille, le rollback, le rejeu idempotent, le conflit d’idempotence, deux achats concurrents de la dernière action et la vérification des preuves Fabric. Chaque exécution utilise un suffixe unique et peut donc être rejouée sur le même volume Oracle.
+Elle contrôle la santé, le changement du mot de passe initial, la création des acteurs, l’initialisation séparée des comptes bancaires, le dépôt approuvé par le conservateur, l’émission, l’achat primaire, la revente au client, le portefeuille, le rollback, le rejeu idempotent, le conflit d’idempotence, deux achats concurrents de la dernière action et la vérification des preuves Fabric. Chaque exécution utilise un suffixe unique et peut donc être rejouée sur le même volume Oracle.
 
 Si le mot de passe administrateur initial a déjà été remplacé par une autre valeur, le fournir explicitement :
 
@@ -224,7 +246,7 @@ cd backend
 .\mvnw.cmd test
 ```
 
-Couverture actuelle : règles de coût moyen et d’émission, démarrage et migrations, flux REST complet, sécurité du mot de passe temporaire, idempotence, portefeuille, publication/vérification, concurrence sur la dernière action et séparation entre les entités métier et la couche web.
+Couverture actuelle : règles de coût moyen et d’émission, démarrage et migrations, inscription avec banque, séparation des comptes, dépôt, transfert de conservation, flux REST complet, sécurité du mot de passe temporaire, idempotence, portefeuille, publication/vérification, concurrence sur la dernière action et séparation entre les entités métier et la couche web.
 
 Sur un poste limité à Java 17, la validation locale peut utiliser `.\mvnw.cmd "-Djava.version=17" test` uniquement comme contrôle de compatibilité ; la CI construit officiellement avec Java 21.
 

@@ -10,5 +10,9 @@ public final class DomainTypes {
     public enum LedgerStatus { PENDING, SUBMITTING, CONFIRMED, RETRYING, DEAD_LETTER }
     public enum EntryDirection { DEBIT, CREDIT }
     public enum HoldingEntryType { ISSUE, BUY, SELL, RESERVE, RELEASE }
+    public enum ClientRelationshipStatus { ACTIVE, TRANSFER_PENDING }
+    public enum FundingRequestType { DEPOSIT, WITHDRAWAL }
+    public enum FundingRequestStatus { PENDING, APPROVED, REJECTED, CANCELLED }
+    public enum BankChangeStatus { PENDING, APPROVED, REJECTED, CANCELLED }
+    public enum FundingAccountType { CLIENT_CASH, CLIENT_MONEY_POOL, SETTLEMENT }
 }
-

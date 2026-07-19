@@ -9,6 +9,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import java.time.Duration;
 import java.util.Arrays;
+import java.util.List;
 import org.springframework.http.ResponseEntity;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -31,8 +32,11 @@ public class AuthController {
 
     @PostMapping("/register")
     ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest request, HttpServletResponse response) {
-        return auth(service.registerClient(request.name(), request.email(), request.password()), response);
+        return auth(service.registerClient(request.name(), request.email(), request.password(), request.bankId()), response);
     }
+
+    @GetMapping("/banks")
+    List<AuthService.BankView> banks() { return service.activeBanks(); }
 
     @PostMapping("/login")
     ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request, HttpServletResponse response) {
@@ -81,7 +85,8 @@ public class AuthController {
         return Arrays.stream(request.getCookies()).filter(c -> c.getName().equals(name)).map(Cookie::getValue).findFirst().orElse("");
     }
 
-    record RegisterRequest(@NotBlank @Size(max = 120) String name, @Email @NotBlank String email, @Size(min = 10, max = 100) String password) {}
+    record RegisterRequest(@NotBlank @Size(max = 120) String name, @Email @NotBlank String email,
+                           @Size(min = 10, max = 100) String password, @NotBlank String bankId) {}
     record LoginRequest(@Email @NotBlank String email, @NotBlank String password) {}
     record ChangePasswordRequest(@NotBlank String currentPassword, @Size(min = 12, max = 100) String newPassword) {}
     record AuthResponse(String accessToken, long expiresIn, AuthService.UserView user) {}

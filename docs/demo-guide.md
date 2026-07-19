@@ -5,8 +5,8 @@ Le scénario détaillé, les résultats attendus et les tests de panne se trouve
 ## Démarrage
 
 ```powershell
-$env:BACKEND_PROFILES='oracle,fabric'
-docker compose --profile fabric up --build
+Copy-Item .env.example .env
+docker compose --profile fabric up -d --build
 docker compose ps
 ```
 
@@ -17,7 +17,7 @@ Ouvrir l’application sur `http://localhost:8080`, Swagger UI sur `http://local
 Pour charger le scénario français complet sur une base vide :
 
 ```powershell
-docker compose run --rm --no-deps demo-data
+docker compose --profile fabric --profile demo-data run --rm demo-data
 ```
 
 Le scénario contient :
@@ -41,7 +41,7 @@ Après connexion, ouvrir la rubrique **Fonctionnement** dans le menu principal. 
 - la signification des états d’ancrage et le principe de reprise après panne ;
 - le fonctionnement de trois organisations Fabric conteneurisées sur un seul hôte.
 
-Les écrans **Vue générale**, **Marché**, **Portefeuille**, **Transactions** et **Administration** contiennent également un encart **En arrière-plan · Mécanismes techniques**. L’ouverture de cet encart affiche uniquement l’explication liée à l’action en cours, sans interrompre le parcours métier.
+Les écrans **Vue générale**, **Marché**, **Portefeuille**, **Transactions**, **Financement** et **Administration** contiennent également un encart **En arrière-plan · Mécanismes techniques**. L’ouverture de cet encart affiche uniquement l’explication liée à l’action en cours, sans interrompre le parcours métier.
 
 Chaque page contient aussi un **Guide des fonctionnalités** ouvert par défaut. Pour chaque bouton ou calcul, il précise :
 
@@ -52,15 +52,16 @@ Chaque page contient aussi un **Guide des fonctionnalités** ouvert par défaut.
 
 Les résultats sont affichés dans le panneau **Suivi des actions**. Chaque succès ou échec possède sa propre carte, son heure et son détail technique. Les cartes ne disparaissent jamais automatiquement : utiliser la croix pour fermer un résultat, ou **Tout fermer** pour vider manuellement le panneau.
 
-1. L’administrateur change son mot de passe, crée une société et deux banques, puis leur attribue des TND simulés.
+1. L’administrateur change son mot de passe, crée une société et deux banques, puis initialise séparément leurs liquidités propriétaires et comptes de règlement.
 2. La société crée un instrument, émet des actions et publie une offre primaire réservée aux banques.
 3. Une banque achète une partie des actions et publie une offre de revente.
-4. Un client s’inscrit, reçoit un financement de démonstration et achète une quantité partielle.
-5. Le portefeuille affiche la quantité, le coût moyen et les résultats réalisé et non réalisé.
-6. Une répétition idempotente renvoie la transaction initiale ; une quantité différente avec la même clé renvoie un conflit.
-7. Un achat invalide prouve le rollback complet.
-8. Deux acheteurs tentent simultanément d’acquérir la dernière action : une seule attribution réussit.
-9. La preuve Fabric est ouverte puis vérifiée contre l’empreinte Oracle.
-10. Une panne Fabric produit un état de réessai, puis une confirmation automatique après redémarrage sans doublon.
+4. Un client s’inscrit en choisissant une banque, demande un dépôt et attend l’approbation de son courtier/conservateur.
+5. La banque approuve le dépôt ; le compte de règlement diminue, tandis que le compte client et le cantonnement augmentent sans toucher au compte propriétaire.
+6. Le client achète une quantité partielle et le portefeuille affiche le coût moyen et les résultats réalisé et non réalisé.
+7. Une répétition idempotente renvoie la transaction initiale ; une quantité différente avec la même clé renvoie un conflit.
+8. Un achat invalide prouve le rollback complet.
+9. Deux acheteurs tentent simultanément d’acquérir la dernière action : une seule attribution réussit.
+10. La preuve Fabric est ouverte puis vérifiée contre l’empreinte Oracle.
+11. Une panne Fabric produit un état de réessai, puis une confirmation automatique après redémarrage sans doublon.
 
 `docker compose down` conserve les volumes. `docker compose down --volumes` efface définitivement les données de démonstration et ne doit être utilisé que pour une remise à zéro volontaire.

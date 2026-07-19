@@ -12,6 +12,13 @@ import com.stockchain.exchange.common.DomainTypes.ParticipantStatus;
 import com.stockchain.exchange.common.DomainTypes.ParticipantType;
 import com.stockchain.exchange.identity.Participant;
 import com.stockchain.exchange.identity.ParticipantRepository;
+import com.stockchain.exchange.funding.BankClientMoneyAccount;
+import com.stockchain.exchange.funding.BankClientMoneyAccountRepository;
+import com.stockchain.exchange.funding.ClientCashAccount;
+import com.stockchain.exchange.funding.ClientCashAccountRepository;
+import com.stockchain.exchange.funding.FundingEntry;
+import com.stockchain.exchange.funding.FundingEntryRepository;
+import com.stockchain.exchange.common.DomainTypes.FundingAccountType;
 import com.stockchain.exchange.ledger.BlockchainAnchor;
 import com.stockchain.exchange.ledger.BlockchainAnchorRepository;
 import com.stockchain.exchange.ledger.OutboxEvent;
@@ -32,6 +39,8 @@ import java.util.Base64;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.Map;
+import java.util.TreeMap;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -43,6 +52,9 @@ public class TradingService {
     private final HoldingRepository holdings;
     private final CashAccountRepository accounts;
     private final CashEntryRepository cashEntries;
+    private final ClientCashAccountRepository clientAccounts;
+    private final BankClientMoneyAccountRepository clientMoneyAccounts;
+    private final FundingEntryRepository fundingEntries;
     private final HoldingEntryRepository holdingEntries;
     private final TradeRepository trades;
     private final OutboxEventRepository outbox;
@@ -53,10 +65,13 @@ public class TradingService {
 
     public TradingService(ParticipantRepository participants, OfferRepository offers, InstrumentRepository instruments,
                           HoldingRepository holdings, CashAccountRepository accounts, CashEntryRepository cashEntries,
+                          ClientCashAccountRepository clientAccounts,
+                          BankClientMoneyAccountRepository clientMoneyAccounts, FundingEntryRepository fundingEntries,
                           HoldingEntryRepository holdingEntries, TradeRepository trades, OutboxEventRepository outbox,
                           BlockchainAnchorRepository anchors, AuditEventRepository audit, ObjectMapper mapper, KeyPair signingKey) {
         this.participants = participants; this.offers = offers; this.instruments = instruments; this.holdings = holdings;
         this.accounts = accounts; this.cashEntries = cashEntries; this.holdingEntries = holdingEntries; this.trades = trades;
+        this.clientAccounts = clientAccounts; this.clientMoneyAccounts = clientMoneyAccounts; this.fundingEntries = fundingEntries;
         this.outbox = outbox; this.anchors = anchors; this.audit = audit; this.mapper = mapper; this.signingKey = signingKey;
     }
 
@@ -82,10 +97,11 @@ public class TradingService {
         String sellerId = offer.getSeller().getId();
         String firstOwnerId = buyerId.compareTo(sellerId) < 0 ? buyerId : sellerId;
         String secondOwnerId = firstOwnerId.equals(buyerId) ? sellerId : buyerId;
-        CashAccount firstAccount = lockedCashAccount(firstOwnerId);
-        CashAccount secondAccount = lockedCashAccount(secondOwnerId);
-        CashAccount buyerCash = firstOwnerId.equals(buyerId) ? firstAccount : secondAccount;
-        CashAccount sellerCash = firstOwnerId.equals(sellerId) ? firstAccount : secondAccount;
+        Participant seller = offer.getSeller();
+        TransactionCash firstAccount = lockedCash(firstOwnerId.equals(buyerId) ? buyer : seller);
+        TransactionCash secondAccount = lockedCash(secondOwnerId.equals(buyerId) ? buyer : seller);
+        TransactionCash buyerCash = firstOwnerId.equals(buyerId) ? firstAccount : secondAccount;
+        TransactionCash sellerCash = firstOwnerId.equals(sellerId) ? firstAccount : secondAccount;
         BigDecimal total = offer.getUnitPrice().multiply(BigDecimal.valueOf(quantity));
         buyerCash.debit(total);
         sellerCash.credit(total);
@@ -103,8 +119,9 @@ public class TradingService {
         offer.fill(quantity);
 
         Trade trade = trades.save(new Trade(offer, buyer, quantity, idempotencyKey, requestHash));
-        cashEntries.save(new CashEntry(buyerCash, EntryDirection.DEBIT, total, "TRADE", trade.getId()));
-        cashEntries.save(new CashEntry(sellerCash, EntryDirection.CREDIT, total, "TRADE", trade.getId()));
+        applyClientMoneyMovement(buyerCash, sellerCash, total, trade.getId());
+        recordCashEntry(buyerCash, EntryDirection.DEBIT, total, "TRADE", trade.getId());
+        recordCashEntry(sellerCash, EntryDirection.CREDIT, total, "TRADE", trade.getId());
         holdingEntries.save(new HoldingEntry(buyerHolding, HoldingEntryType.BUY, quantity, offer.getUnitPrice(), trade.getId()));
 
         CanonicalProof unsigned = new CanonicalProof(trade.getId(), trade.getOccurredAt(), instrument.getId(), reference(buyer), reference(offer.getSeller()),
@@ -135,12 +152,25 @@ public class TradingService {
 
     @Transactional(readOnly = true)
     public PortfolioView portfolio(String participantId) {
-        CashAccount account = accounts.findByOwnerId(participantId).orElseThrow(() -> ApiException.notFound("CASH_ACCOUNT_NOT_FOUND", "Compte espèces introuvable."));
+        Participant participant = participants.findById(participantId).orElseThrow(() -> ApiException.notFound("PARTICIPANT_NOT_FOUND", "Participant introuvable."));
+        BigDecimal cashBalance;
+        String currency;
+        if (participant.getType() == ParticipantType.CLIENT) {
+            ClientCashAccount account = clientAccounts.findByClientId(participantId)
+                .orElseThrow(() -> ApiException.notFound("CLIENT_CASH_ACCOUNT_NOT_FOUND", "Compte espèces client introuvable."));
+            cashBalance = account.getBalance();
+            currency = account.getCurrency();
+        } else {
+            CashAccount account = accounts.findByOwnerId(participantId)
+                .orElseThrow(() -> ApiException.notFound("CASH_ACCOUNT_NOT_FOUND", "Compte espèces introuvable."));
+            cashBalance = account.getBalance();
+            currency = account.getCurrency();
+        }
         List<PositionView> positions = holdings.findAllByOwnerId(participantId).stream().map(h -> {
             BigDecimal unrealized = h.getInstrument().getReferencePrice().subtract(h.getAverageCost()).multiply(BigDecimal.valueOf(h.getQuantity()));
             return new PositionView(h.getInstrument().getId(), h.getInstrument().getSymbol(), h.getInstrument().getName(), h.getQuantity(), h.getReservedQuantity(), h.getAverageCost(), h.getInstrument().getReferencePrice(), h.getRealizedProfit(), unrealized, h.getInstrument().getCurrency());
         }).sorted(Comparator.comparing(PositionView::symbol)).toList();
-        return new PortfolioView(account.getBalance(), account.getCurrency(), positions);
+        return new PortfolioView(cashBalance, currency, positions);
     }
 
     private TradeView view(Trade trade) {
@@ -154,9 +184,45 @@ public class TradingService {
     }
 
     private String reference(Participant participant) { return participant.getType().name() + ":" + participant.getId(); }
-    private CashAccount lockedCashAccount(String ownerId) {
-        return accounts.findLockedByOwner(ownerId)
+    private TransactionCash lockedCash(Participant participant) {
+        if (participant.getType() == ParticipantType.CLIENT) {
+            ClientCashAccount account = clientAccounts.findLockedByClientId(participant.getId())
+                .orElseThrow(() -> ApiException.notFound("CLIENT_CASH_ACCOUNT_NOT_FOUND", "Compte espèces client introuvable."));
+            return new TransactionCash(null, account);
+        }
+        CashAccount account = accounts.findLockedByOwner(participant.getId())
             .orElseThrow(() -> ApiException.notFound("CASH_ACCOUNT_NOT_FOUND", "Compte espèces introuvable."));
+        return new TransactionCash(account, null);
+    }
+
+    private void applyClientMoneyMovement(TransactionCash buyerCash, TransactionCash sellerCash, BigDecimal total, String referenceId) {
+        Map<String, BigDecimal> changes = new TreeMap<>();
+        if (buyerCash.client() != null) changes.merge(buyerCash.client().getBank().getId(), total.negate(), BigDecimal::add);
+        if (sellerCash.client() != null) changes.merge(sellerCash.client().getBank().getId(), total, BigDecimal::add);
+        changes.forEach((bankId, amount) -> {
+            if (amount.signum() == 0) return;
+            BankClientMoneyAccount pool = clientMoneyAccounts.findLockedByBankId(bankId)
+                .orElseThrow(() -> ApiException.notFound("CLIENT_MONEY_ACCOUNT_NOT_FOUND", "Compte de cantonnement introuvable."));
+            EntryDirection direction;
+            if (amount.signum() < 0) {
+                pool.debit(amount.abs());
+                direction = EntryDirection.DEBIT;
+            } else {
+                pool.credit(amount);
+                direction = EntryDirection.CREDIT;
+            }
+            fundingEntries.save(new FundingEntry(FundingAccountType.CLIENT_MONEY_POOL, pool.getId(), direction,
+                amount.abs(), "TRADE", referenceId));
+        });
+    }
+
+    private void recordCashEntry(TransactionCash cash, EntryDirection direction, BigDecimal amount, String referenceType, String referenceId) {
+        if (cash.proprietary() != null) {
+            cashEntries.save(new CashEntry(cash.proprietary(), direction, amount, referenceType, referenceId));
+        } else {
+            fundingEntries.save(new FundingEntry(FundingAccountType.CLIENT_CASH, cash.client().getId(), direction,
+                amount, referenceType, referenceId));
+        }
     }
     private String json(Object value) { try { return mapper.writeValueAsString(value); } catch (Exception e) { throw new IllegalStateException(e); } }
     private String sha256(String value) { try { return Base64.getUrlEncoder().withoutPadding().encodeToString(MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8))); } catch (Exception e) { throw new IllegalStateException(e); } }
@@ -172,4 +238,9 @@ public class TradingService {
                                BigDecimal averageCost, BigDecimal referencePrice, BigDecimal realizedProfit,
                                BigDecimal unrealizedProfit, String currency) {}
     public record PortfolioView(BigDecimal cashBalance, String currency, List<PositionView> positions) {}
+
+    private record TransactionCash(CashAccount proprietary, ClientCashAccount client) {
+        void debit(BigDecimal amount) { if (proprietary != null) proprietary.debit(amount); else client.debit(amount); }
+        void credit(BigDecimal amount) { if (proprietary != null) proprietary.credit(amount); else client.credit(amount); }
+    }
 }

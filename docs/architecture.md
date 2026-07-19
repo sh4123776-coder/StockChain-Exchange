@@ -2,7 +2,7 @@
 
 ## Périmètre
 
-StockChain est une place de marché pédagogique à prix fixe. Ce n’est ni un carnet d’ordres boursier, ni un système bancaire réel. Aucun dépôt réel, flux de marché, contrôle KYC/AML ou paiement externe n’est inclus.
+StockChain est une place de marché à prix fixe. Les banques y jouent les rôles de courtier, conservateur et négociateur pour compte propre. Ce n’est pas un carnet d’ordres continu et aucun paiement externe, flux de marché ou contrôle KYC/AML n’est intégré.
 
 ```mermaid
 flowchart LR
@@ -26,6 +26,7 @@ Le contrat TypeScript s’exécute comme service externe Fabric (`chaincode-as-a
 
 - `identity` : comptes, participants, JWT RS256, rotation des sessions et acteur courant.
 - `admin` : création des sociétés et banques, statuts, financement simulé et audit.
+- `funding` : rattachement bancaire, comptes clients, fonds cantonnés, règlement, dépôts, retraits et transferts de conservation.
 - `market` : instruments, émission, inventaire primaire, positions et offres à prix fixe.
 - `trading` : verrouillage pessimiste, journaux immuables, idempotence, portefeuille et résultat.
 - `ledger` : charge canonique, publication asynchrone, ancrage Fabric et rapprochement.
@@ -44,6 +45,24 @@ Deux répliques API démontrent la continuité applicative. Les trois pairs Fabr
 5. La clé d’idempotence est unique par acheteur. Une répétition identique renvoie la transaction initiale ; une répétition modifiée renvoie HTTP 409.
 6. Une offre primaire est réservée aux banques. Une revente ne peut jamais dépasser la position libre du vendeur.
 7. Les montants utilisent `BigDecimal` / `NUMBER(19,4)` et les quantités sont entières.
+
+## Séparation comptable des liquidités
+
+```mermaid
+flowchart LR
+  Reglement["Compte de règlement bancaire"] -->|"dépôt approuvé"| Cantonnement["Fonds clients cantonnés"]
+  Cantonnement --> Client["Compte espèces du client"]
+  Client -->|"achat"| Marche["Règlement de la transaction"]
+  Propre["Compte propriétaire de la banque"] -->|"opérations propres uniquement"| Marche
+```
+
+- `cash_account` reste le compte propriétaire des banques et sociétés.
+- `client_cash_account` porte le solde disponible de chaque investisseur.
+- `bank_client_money_account` suit le total des fonds clients séparés par banque.
+- `settlement_account` représente le règlement externe utilisé par les dépôts et retraits.
+- `funding_entry` conserve le journal immuable de chaque mouvement.
+
+Les transactions impliquant un client utilisent automatiquement son compte client. Le fonds cantonné baisse lorsqu’un client achète à une banque, augmente lorsqu’une banque achète à un client et reste stable pour une transaction entre deux clients de la même banque.
 
 ## Confidentialité sur la blockchain
 

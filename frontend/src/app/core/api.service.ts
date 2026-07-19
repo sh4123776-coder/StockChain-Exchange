@@ -1,6 +1,17 @@
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { Instrument, Offer, Participant, Portfolio, Trade } from './models';
+import {
+  BankChangeRequest,
+  BankFundingOverview,
+  ClientFundingOverview,
+  FundingRequest,
+  FundingRequestType,
+  Instrument,
+  Offer,
+  Participant,
+  Portfolio,
+  Trade,
+} from './models';
 @Injectable({ providedIn: 'root' })
 export class ApiService {
   private readonly http = inject(HttpClient);
@@ -29,6 +40,28 @@ export class ApiService {
     this.http.post<Participant>('/api/v1/admin/organizations', body);
   fund = (id: string, amount: number) =>
     this.http.post(`/api/v1/admin/participants/${id}/funding`, { amount });
+  fundSettlement = (id: string, amount: number) =>
+    this.http.post(`/api/v1/admin/banks/${id}/settlement-funding`, { amount });
+  clientFunding = () => this.http.get<ClientFundingOverview>('/api/v1/funding/me');
+  bankFunding = () => this.http.get<BankFundingOverview>('/api/v1/bank/funding-summary');
+  fundingRequests = () => this.http.get<FundingRequest[]>('/api/v1/bank/funding-requests');
+  createFundingRequest = (type: FundingRequestType, amount: number) =>
+    this.http.post<FundingRequest>('/api/v1/funding/requests', { type, amount });
+  cancelFundingRequest = (id: string) =>
+    this.http.post<FundingRequest>(`/api/v1/funding/requests/${id}/cancel`, {});
+  approveFundingRequest = (id: string) =>
+    this.http.post<FundingRequest>(`/api/v1/bank/funding-requests/${id}/approve`, {});
+  rejectFundingRequest = (id: string, reason: string) =>
+    this.http.post<FundingRequest>(`/api/v1/bank/funding-requests/${id}/reject`, { reason });
+  bankChanges = () => this.http.get<BankChangeRequest[]>('/api/v1/bank-change-requests');
+  createBankChange = (targetBankId: string) =>
+    this.http.post<BankChangeRequest>('/api/v1/bank-change-requests', { targetBankId });
+  cancelBankChange = (id: string) =>
+    this.http.post<BankChangeRequest>(`/api/v1/bank-change-requests/${id}/cancel`, {});
+  approveBankChange = (id: string) =>
+    this.http.post<BankChangeRequest>(`/api/v1/bank-change-requests/${id}/approve`, {});
+  rejectBankChange = (id: string, reason: string) =>
+    this.http.post<BankChangeRequest>(`/api/v1/bank-change-requests/${id}/reject`, { reason });
   setParticipantStatus = (id: string, status: 'ACTIVE' | 'SUSPENDED') =>
     this.http.patch<Participant>(`/api/v1/admin/participants/${id}/status`, { status });
   retryOutbox = (id: string) => this.http.post(`/api/v1/admin/outbox/${id}/retry`, {});

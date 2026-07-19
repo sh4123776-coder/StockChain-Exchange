@@ -1,8 +1,8 @@
 # StockChain Exchange
 
-StockChain Exchange est une plateforme PFE de démonstration pour l’émission et la négociation d’actions entre sociétés, banques et clients. Oracle constitue la source transactionnelle de vérité ; Hyperledger Fabric conserve une preuve infalsifiable de chaque transaction validée.
+StockChain Exchange est une plateforme d’émission et de négociation d’actions entre sociétés, banques courtiers/conservateurs et investisseurs. Oracle constitue la source transactionnelle de vérité ; Hyperledger Fabric conserve une preuve infalsifiable de chaque transaction validée.
 
-Pour installer le projet sans connaissances techniques, suivre le [guide d’installation facile](docs/INSTALLATION_FACILE.md).
+Pour partager et installer le projet sans connaissances techniques, suivre le [guide de partage et d’installation](docs/INSTALLATION_FACILE.md).
 
 ## Organisation du dépôt
 
@@ -15,21 +15,15 @@ Pour installer le projet sans connaissances techniques, suivre le [guide d’ins
 
 ## Démarrage rapide
 
-1. Copier `.env.example` vers `.env` et remplacer tous les secrets de démonstration.
+1. Copier `.env.example` vers `.env`. Pour le scénario fourni, ne modifier aucune valeur : les comptes de présentation sont déjà documentés dans le guide.
 2. Démarrer Docker Desktop.
-3. Lancer `docker compose up -d --build` pour Oracle et l’adaptateur local de preuve.
-4. Ouvrir `http://localhost:8080`.
-
-Pour activer le réseau Hyperledger Fabric complet :
-
-```powershell
-$env:BACKEND_PROFILES='oracle,fabric'
-docker compose --profile fabric up -d --build
-```
+3. Lancer `docker compose --profile fabric up -d --build` pour démarrer Oracle et le réseau Hyperledger Fabric complet.
+4. Charger les données françaises avec `docker compose --profile fabric --profile demo-data run --rm demo-data`.
+5. Ouvrir `http://localhost:8080`.
 
 Le premier démarrage d’Oracle peut prendre plusieurs minutes. Attendre que `docker compose ps` indique `healthy` pour Oracle, les deux backends et le frontend. Le service `fabric-init` est un initialiseur ponctuel : son état normal après succès est `Exited (0)`.
 
-Le compte administrateur initial est `admin@stockchain.tn`. Son mot de passe provient de `DEMO_ADMIN_PASSWORD` et doit obligatoirement être remplacé lors de la première connexion.
+Le compte administrateur utilisable après le chargement est `admin@stockchain.tn` avec le mot de passe `Admin-StockChain-2026!`. Le script remplace automatiquement le mot de passe technique initial par ce mot de passe final.
 
 ## Développement local
 
@@ -65,9 +59,11 @@ Une fois le profil Docker complet démarré, le parcours métier et Fabric réel
 Pour remplir une base neuve avec les sociétés, banques, investisseurs, actions et transactions françaises de présentation :
 
 ```powershell
-docker compose run --rm --no-deps demo-data
+docker compose --profile fabric --profile demo-data run --rm demo-data
 ```
+
+Le parcours client réaliste est : choix d’une banque à l’inscription, demande de dépôt, validation par la banque, puis investissement. Le dépôt utilise un compte de règlement séparé et ne débite jamais la liquidité propriétaire de la banque.
 
 ## Documentation de référence
 
-Le [guide d’installation facile](docs/INSTALLATION_FACILE.md) explique le partage et le démarrage pour un utilisateur non technique. Le guide principal [docs/GUIDE_FONCTIONNEL_ET_TESTS.md](docs/GUIDE_FONCTIONNEL_ET_TESTS.md) décrit toutes les fonctionnalités, les profils d’exécution, le scénario complet du jury et chaque vérification automatisée. Les décisions extraites des PDF et de la présentation sont conservées dans [docs/source-analysis.md](docs/source-analysis.md).
+Le [guide de partage et d’installation](docs/INSTALLATION_FACILE.md) explique le partage et le démarrage pour un utilisateur non technique. Le guide principal [docs/GUIDE_FONCTIONNEL_ET_TESTS.md](docs/GUIDE_FONCTIONNEL_ET_TESTS.md) décrit toutes les fonctionnalités, les profils d’exécution, le scénario complet du jury et chaque vérification automatisée. Les décisions extraites des PDF et de la présentation sont conservées dans [docs/source-analysis.md](docs/source-analysis.md).

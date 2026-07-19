@@ -1,6 +1,6 @@
-# Installer StockChain facilement
+# Guide de partage et d’installation de StockChain
 
-Ce guide permet de lancer StockChain sans connaître Java, Angular, Oracle ou Hyperledger Fabric. Tout est installé automatiquement dans Docker.
+Ce fichier est le guide à transmettre avec le lien GitHub. Il permet de lancer StockChain sans connaître Java, Angular, Oracle ou Hyperledger Fabric. Tout est installé automatiquement dans Docker et les comptes du scénario sont déjà fournis.
 
 ## Avant de commencer
 
@@ -35,7 +35,7 @@ Ensuite :
 
 Toutes les commandes suivantes doivent être lancées depuis le dossier qui contient `compose.yaml`.
 
-## 3. Créer la configuration personnelle
+## 3. Créer la configuration de démonstration
 
 ### Sous Windows
 
@@ -43,7 +43,6 @@ Copier cette commande dans PowerShell :
 
 ```powershell
 Copy-Item .env.example .env
-notepad .env
 ```
 
 ### Sous macOS
@@ -52,20 +51,17 @@ Copier ces commandes dans Terminal :
 
 ```bash
 cp .env.example .env
-open -e .env
 ```
 
-Dans le fichier qui s’ouvre, modifier au minimum ces cinq lignes :
+Le fichier `.env.example` contient déjà la configuration complète du scénario fourni : les comptes, les mots de passe de présentation, la base Oracle et le réseau Fabric. Pour utiliser exactement ces comptes, aucune autre inscription, adresse e-mail ou modification de mot de passe n’est nécessaire. Il suffit de copier le fichier, puis de passer à l’étape suivante.
+
+La valeur importante pour le profil complet est :
 
 ```text
-DEMO_ADMIN_PASSWORD=ChoisirUnMotDePasseAdmin2026!
-DEMO_ADMIN_FINAL_PASSWORD=ChoisirLeMotDePasseAdminFinal2026!
-DB_PASSWORD=ChoisirUnMotDePasseBase2026!
-ORACLE_PASSWORD=ChoisirUnMotDePasseOracle2026!
 BACKEND_PROFILES=oracle,fabric
 ```
 
-Enregistrer puis fermer le fichier. Ne jamais envoyer le fichier `.env` à une autre personne : chacun doit créer le sien.
+Ne pas partager le fichier `.env` dans un dépôt public ; le destinataire le recrée en copiant `.env.example`.
 
 ## 4. Démarrer StockChain
 
@@ -90,7 +86,7 @@ Oracle, `backend-1`, `backend-2` et `frontend` doivent afficher `healthy`. Les s
 Cette commande ajoute automatiquement deux sociétés, deux banques, trois investisseurs, trois actions, des offres et des transactions avec des preuves Fabric :
 
 ```text
-docker compose run --rm --no-deps demo-data
+docker compose --profile fabric --profile demo-data run --rm demo-data
 ```
 
 Le chargement est terminé lorsque le message **Le scénario français réaliste est prêt** apparaît. La commande peut être relancée sans créer de doublons.
@@ -102,11 +98,11 @@ Ouvrir [http://localhost:8080](http://localhost:8080) dans Chrome, Edge, Firefox
 Connexion administrateur :
 
 - adresse e-mail : `admin@stockchain.tn` ;
-- mot de passe : la valeur choisie pour `DEMO_ADMIN_FINAL_PASSWORD` dans `.env`.
+- mot de passe : `Admin-StockChain-2026!`.
 
 Le script de chargement remplace automatiquement le mot de passe initial par ce mot de passe final.
 
-Des comptes prêts à l’emploi sont également disponibles :
+Des comptes prêts à l’emploi sont également disponibles. Ils sont créés automatiquement par le chargement du scénario :
 
 | Rôle | Adresse e-mail | Mot de passe |
 |---|---|---|
@@ -120,11 +116,15 @@ Des comptes prêts à l’emploi sont également disponibles :
 
 Le parcours le plus simple est ensuite :
 
-1. l’administrateur crée une société et une banque, puis crédite la banque ;
+1. l’administrateur crée une société et une banque, puis initialise le compte propre et le compte de règlement de la banque ;
 2. la société crée une action et publie une offre ;
 3. la banque achète les actions et publie une offre de revente ;
-4. un client s’inscrit, reçoit un crédit de démonstration et achète l’offre ;
-5. la transaction affiche ensuite sa preuve Fabric vérifiable.
+4. un client s’inscrit en choisissant cette banque et demande un dépôt dans la page **Financement** ;
+5. la banque ouvre **Financement** et approuve la demande ;
+6. le client achète l’offre avec son solde disponible ;
+7. la transaction affiche ensuite sa preuve Fabric vérifiable.
+
+Le dépôt ne retire rien au compte propre de la banque. Il utilise son compte de règlement et augmente séparément le compte espèces du client et les fonds clients cantonnés.
 
 ## Arrêter ou redémarrer
 

@@ -97,6 +97,21 @@ function Crediter-Participant {
   }) "Crédit du participant $ParticipantId" | Out-Null
 }
 
+function Crediter-Reglement {
+  param([string]$JetonAdmin, [string]$BanqueId, [decimal]$Montant)
+  Exiger-Succes (Envoyer-Requete POST "/api/v1/admin/banks/$BanqueId/settlement-funding" -Jeton $JetonAdmin -Corps @{
+    amount = $Montant
+  }) "Initialisation du règlement bancaire $BanqueId" | Out-Null
+}
+
+function Deposer-Par-La-Banque {
+  param([string]$JetonClient, [string]$JetonBanque, [decimal]$Montant)
+  $demande = Exiger-Succes (Envoyer-Requete POST '/api/v1/funding/requests' -Jeton $JetonClient -Corps @{
+    type = 'DEPOSIT'; amount = $Montant
+  }) 'Création de la demande de dépôt'
+  Exiger-Succes (Envoyer-Requete POST "/api/v1/bank/funding-requests/$($demande.id)/approve" -Jeton $JetonBanque) 'Approbation bancaire du dépôt' | Out-Null
+}
+
 function Creer-Instrument {
   param([string]$Jeton, [string]$Symbole, [string]$Nom, [long]$Quantite, [decimal]$Prix)
   Exiger-Succes (Envoyer-Requete POST '/api/v1/company/instruments' -Jeton $Jeton -Corps @{
@@ -209,25 +224,29 @@ $atlantique = Creer-Organisation $jetonAdmin BANK 'Crédit Atlantique Français'
 
 Write-Host 'Inscription des investisseurs particuliers…'
 $camille = Exiger-Succes (Envoyer-Requete POST '/api/v1/auth/register' -Corps @{
-  name = 'Camille Moreau'; email = $comptes.Camille.Courriel; password = $comptes.Camille.MotDePasse
+  name = 'Camille Moreau'; email = $comptes.Camille.Courriel; password = $comptes.Camille.MotDePasse; bankId = $seine.id
 }) 'Inscription de Camille Moreau'
 $julien = Exiger-Succes (Envoyer-Requete POST '/api/v1/auth/register' -Corps @{
-  name = 'Julien Lefèvre'; email = $comptes.Julien.Courriel; password = $comptes.Julien.MotDePasse
+  name = 'Julien Lefèvre'; email = $comptes.Julien.Courriel; password = $comptes.Julien.MotDePasse; bankId = $seine.id
 }) 'Inscription de Julien Lefèvre'
 $sofia = Exiger-Succes (Envoyer-Requete POST '/api/v1/auth/register' -Corps @{
-  name = 'Sofia Benali'; email = $comptes.Sofia.Courriel; password = $comptes.Sofia.MotDePasse
+  name = 'Sofia Benali'; email = $comptes.Sofia.Courriel; password = $comptes.Sofia.MotDePasse; bankId = $atlantique.id
 }) 'Inscription de Sofia Benali'
 
 Crediter-Participant $jetonAdmin $seine.id 1500000
 Crediter-Participant $jetonAdmin $atlantique.id 1500000
-Crediter-Participant $jetonAdmin $camille.user.participantId 50000
-Crediter-Participant $jetonAdmin $julien.user.participantId 50000
-Crediter-Participant $jetonAdmin $sofia.user.participantId 50000
+Crediter-Reglement $jetonAdmin $seine.id 150000
+Crediter-Reglement $jetonAdmin $atlantique.id 100000
 
 $sessionLumiere = Connecter-Et-Finaliser $comptes.Lumiere.Courriel $motDePasseTemporaire $comptes.Lumiere.MotDePasse
 $sessionHexagone = Connecter-Et-Finaliser $comptes.Hexagone.Courriel $motDePasseTemporaire $comptes.Hexagone.MotDePasse
 $sessionSeine = Connecter-Et-Finaliser $comptes.Seine.Courriel $motDePasseTemporaire $comptes.Seine.MotDePasse
 $sessionAtlantique = Connecter-Et-Finaliser $comptes.Atlantique.Courriel $motDePasseTemporaire $comptes.Atlantique.MotDePasse
+
+Write-Host 'Traitement des dépôts par les banques conservatrices…'
+Deposer-Par-La-Banque $camille.accessToken $sessionSeine.accessToken 50000
+Deposer-Par-La-Banque $julien.accessToken $sessionSeine.accessToken 50000
+Deposer-Par-La-Banque $sofia.accessToken $sessionAtlantique.accessToken 50000
 
 Write-Host 'Émission des actions françaises…'
 $lumen = Creer-Instrument $sessionLumiere.accessToken LUMEN 'Lumière Énergies' 100000 42.50

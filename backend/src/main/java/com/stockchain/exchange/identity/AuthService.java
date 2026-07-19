@@ -3,8 +3,7 @@ package com.stockchain.exchange.identity;
 import com.stockchain.exchange.common.ApiException;
 import com.stockchain.exchange.common.DomainTypes.ParticipantStatus;
 import com.stockchain.exchange.common.DomainTypes.ParticipantType;
-import com.stockchain.exchange.trading.CashAccount;
-import com.stockchain.exchange.trading.CashAccountRepository;
+import com.stockchain.exchange.funding.ClientAccountProvisioner;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
@@ -12,7 +11,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.List;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
@@ -27,31 +25,34 @@ public class AuthService {
     private final UserAccountRepository users;
     private final ParticipantRepository participants;
     private final RefreshSessionRepository sessions;
-    private final CashAccountRepository cashAccounts;
+    private final ClientAccountProvisioner accountProvisioner;
     private final PasswordEncoder passwords;
     private final JwtEncoder jwtEncoder;
-    private final String currency;
     private final SecureRandom random = new SecureRandom();
 
     public AuthService(UserAccountRepository users, ParticipantRepository participants, RefreshSessionRepository sessions,
-                       CashAccountRepository cashAccounts, PasswordEncoder passwords, JwtEncoder jwtEncoder,
-                       @Value("${stockchain.currency:TND}") String currency) {
+                       ClientAccountProvisioner accountProvisioner, PasswordEncoder passwords, JwtEncoder jwtEncoder) {
         this.users = users;
         this.participants = participants;
         this.sessions = sessions;
-        this.cashAccounts = cashAccounts;
+        this.accountProvisioner = accountProvisioner;
         this.passwords = passwords;
         this.jwtEncoder = jwtEncoder;
-        this.currency = currency;
     }
 
     @Transactional
-    public AuthResult registerClient(String name, String email, String password) {
+    public AuthResult registerClient(String name, String email, String password, String bankId) {
         if (users.existsByEmailIgnoreCase(email)) throw ApiException.conflict("EMAIL_EXISTS", "Cette adresse e-mail est déjà utilisée.");
         Participant participant = participants.save(new Participant(ParticipantType.CLIENT, name, null, ParticipantStatus.ACTIVE));
         UserAccount user = users.save(new UserAccount(participant, email, passwords.encode(password), false));
-        cashAccounts.save(new CashAccount(participant, currency));
+        accountProvisioner.provisionClient(participant, bankId);
         return issue(user);
+    }
+
+    @Transactional(readOnly = true)
+    public List<BankView> activeBanks() {
+        return participants.findAllByTypeAndStatusOrderByDisplayNameAsc(ParticipantType.BANK, ParticipantStatus.ACTIVE)
+            .stream().map(bank -> new BankView(bank.getId(), bank.getDisplayName(), bank.getRegistrationCode())).toList();
     }
 
     @Transactional
@@ -132,5 +133,6 @@ public class AuthService {
     }
 
     public record AuthResult(String accessToken, long expiresIn, String refreshToken, UserView user) {}
+    public record BankView(String id, String name, String registrationCode) {}
     public record UserView(String id, String participantId, String email, String displayName, ParticipantType role, ParticipantStatus status, boolean passwordChangeRequired) {}
 }

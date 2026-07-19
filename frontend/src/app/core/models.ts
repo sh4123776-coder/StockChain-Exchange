@@ -86,3 +86,60 @@ export interface Participant {
   status: string;
   createdAt: string;
 }
+
+export interface BankOption {
+  id: string;
+  name: string;
+  registrationCode?: string;
+}
+
+export type FundingRequestType = 'DEPOSIT' | 'WITHDRAWAL';
+export type RequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
+
+export interface FundingRequest {
+  id: string;
+  clientId: string;
+  clientName: string;
+  bankId: string;
+  bankName: string;
+  type: FundingRequestType;
+  status: RequestStatus;
+  amount: number;
+  rejectionReason?: string;
+  createdAt: string;
+  processedAt?: string;
+}
+
+export interface ClientFundingOverview {
+  bankId: string;
+  bankName: string;
+  relationshipStatus: 'ACTIVE' | 'TRANSFER_PENDING';
+  availableBalance: number;
+  segregatedBankBalance: number;
+  currency: string;
+  requests: FundingRequest[];
+}
+
+export interface BankFundingOverview {
+  bankId: string;
+  bankName: string;
+  proprietaryBalance: number;
+  clientMoneyBalance: number;
+  settlementBalance: number;
+  currency: string;
+  pendingRequests: number;
+}
+
+export interface BankChangeRequest {
+  id: string;
+  clientId: string;
+  clientName: string;
+  currentBankId: string;
+  currentBankName: string;
+  targetBankId: string;
+  targetBankName: string;
+  status: RequestStatus;
+  rejectionReason?: string;
+  createdAt: string;
+  processedAt?: string;
+}

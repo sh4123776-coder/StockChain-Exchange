@@ -18,6 +18,11 @@
         <a routerLink="/transactions" routerLinkActive="active"
           ><i class="bi bi-clock-history"></i> Transactions</a
         >
+        @if (canAccessFunding()) {
+          <a routerLink="/financement" routerLinkActive="active"
+            ><i class="bi bi-bank"></i> Financement</a
+          >
+        }
         <a routerLink="/comprendre" routerLinkActive="active"
           ><i class="bi bi-cpu"></i> Fonctionnement</a
         >

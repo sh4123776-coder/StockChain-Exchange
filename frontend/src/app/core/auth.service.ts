@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { Observable, tap } from 'rxjs';
-import { AuthResponse, Role, User } from './models';
+import { AuthResponse, BankOption, Role, User } from './models';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -14,11 +14,14 @@ export class AuthService {
       .post<AuthResponse>('/api/v1/auth/login', { email, password }, { withCredentials: true })
       .pipe(tap((r) => this.accept(r)));
   }
-  register(name: string, email: string, password: string): Observable<AuthResponse> {
+  banks(): Observable<BankOption[]> {
+    return this.http.get<BankOption[]>('/api/v1/auth/banks');
+  }
+  register(name: string, email: string, password: string, bankId: string): Observable<AuthResponse> {
     return this.http
       .post<AuthResponse>(
         '/api/v1/auth/register',
-        { name, email, password },
+        { name, email, password, bankId },
         { withCredentials: true },
       )
       .pipe(tap((r) => this.accept(r)));

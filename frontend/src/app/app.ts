@@ -24,6 +24,7 @@ export class App {
   private readonly confirmation = inject(ConfirmationService);
   private readonly notifications = inject(NotificationService);
   readonly isAdmin = computed(() => this.auth.user()?.role === 'ADMIN');
+  readonly canAccessFunding = computed(() => ['CLIENT', 'BANK'].includes(this.auth.user()?.role ?? ''));
   async logout(): Promise<void> {
     const confirmee = await this.confirmation.demander({
       titre: 'Se déconnecter de StockChain ?',

@@ -10,6 +10,12 @@ import com.stockchain.exchange.identity.Participant;
 import com.stockchain.exchange.identity.ParticipantRepository;
 import com.stockchain.exchange.identity.UserAccount;
 import com.stockchain.exchange.identity.UserAccountRepository;
+import com.stockchain.exchange.funding.ClientAccountProvisioner;
+import com.stockchain.exchange.funding.FundingEntry;
+import com.stockchain.exchange.funding.FundingEntryRepository;
+import com.stockchain.exchange.funding.SettlementAccount;
+import com.stockchain.exchange.funding.SettlementAccountRepository;
+import com.stockchain.exchange.common.DomainTypes.FundingAccountType;
 import com.stockchain.exchange.trading.CashAccount;
 import com.stockchain.exchange.trading.CashAccountRepository;
 import com.stockchain.exchange.trading.CashEntry;
@@ -29,10 +35,15 @@ public class AdminService {
     private final CashEntryRepository entries;
     private final AuditEventRepository audit;
     private final PasswordEncoder passwords;
+    private final ClientAccountProvisioner accountProvisioner;
+    private final SettlementAccountRepository settlementAccounts;
+    private final FundingEntryRepository fundingEntries;
     private final String currency;
 
     public AdminService(ParticipantRepository participants, UserAccountRepository users, CashAccountRepository accounts,
                         CashEntryRepository entries, AuditEventRepository audit, PasswordEncoder passwords,
+                        ClientAccountProvisioner accountProvisioner, SettlementAccountRepository settlementAccounts,
+                        FundingEntryRepository fundingEntries,
                         @Value("${stockchain.currency:TND}") String currency) {
         this.participants = participants;
         this.users = users;
@@ -40,6 +51,9 @@ public class AdminService {
         this.entries = entries;
         this.audit = audit;
         this.passwords = passwords;
+        this.accountProvisioner = accountProvisioner;
+        this.settlementAccounts = settlementAccounts;
+        this.fundingEntries = fundingEntries;
         this.currency = currency;
     }
 
@@ -50,6 +64,7 @@ public class AdminService {
         Participant participant = participants.save(new Participant(type, name, registrationCode, ParticipantStatus.ACTIVE));
         users.save(new UserAccount(participant, email, passwords.encode(temporaryPassword), true));
         accounts.save(new CashAccount(participant, currency));
+        accountProvisioner.provisionBank(participant);
         audit.save(new AuditEvent(actorId, "ORGANIZATION_CREATED", "PARTICIPANT", participant.getId(), type.name()));
         return participant;
     }
@@ -66,14 +81,32 @@ public class AdminService {
     @Transactional
     public CashAccount fund(String actorId, String participantId, BigDecimal amount) {
         if (amount.signum() <= 0) throw ApiException.badRequest("AMOUNT_INVALID", "Le montant doit être strictement positif.");
+        Participant participant = participants.findById(participantId).orElseThrow(() -> ApiException.notFound("PARTICIPANT_NOT_FOUND", "Participant introuvable."));
+        if (participant.getType() != ParticipantType.BANK && participant.getType() != ParticipantType.COMPANY) {
+            throw ApiException.forbidden("PROPRIETARY_FUNDING_FORBIDDEN", "Seuls les comptes propriétaires des banques et sociétés peuvent être initialisés ici.");
+        }
         CashAccount account = accounts.findLockedByOwner(participantId).orElseThrow(() -> ApiException.notFound("CASH_ACCOUNT_NOT_FOUND", "Compte espèces introuvable."));
         account.credit(amount);
-        entries.save(new CashEntry(account, EntryDirection.CREDIT, amount, "DEMO_FUNDING", actorId));
-        audit.save(new AuditEvent(actorId, "DEMO_ACCOUNT_FUNDED", "PARTICIPANT", participantId, amount.toPlainString()));
+        entries.save(new CashEntry(account, EntryDirection.CREDIT, amount, "BOOTSTRAP_FUNDING", actorId));
+        audit.save(new AuditEvent(actorId, "PROPRIETARY_ACCOUNT_INITIALIZED", "PARTICIPANT", participantId, amount.toPlainString()));
+        return account;
+    }
+
+    @Transactional
+    public SettlementAccount fundSettlement(String actorId, String bankId, BigDecimal amount) {
+        if (amount.signum() <= 0) throw ApiException.badRequest("AMOUNT_INVALID", "Le montant doit être strictement positif.");
+        Participant bank = participants.findById(bankId).orElseThrow(() -> ApiException.notFound("BANK_NOT_FOUND", "Banque introuvable."));
+        if (bank.getType() != ParticipantType.BANK) throw ApiException.badRequest("BANK_REQUIRED", "Le compte de règlement appartient obligatoirement à une banque.");
+        accountProvisioner.provisionBank(bank);
+        SettlementAccount account = settlementAccounts.findLockedByBankId(bankId)
+            .orElseThrow(() -> ApiException.notFound("SETTLEMENT_ACCOUNT_NOT_FOUND", "Compte de règlement introuvable."));
+        account.credit(amount);
+        fundingEntries.save(new FundingEntry(FundingAccountType.SETTLEMENT, account.getId(), EntryDirection.CREDIT,
+            amount, "BOOTSTRAP_FUNDING", actorId));
+        audit.save(new AuditEvent(actorId, "SETTLEMENT_ACCOUNT_INITIALIZED", "BANK", bankId, amount.toPlainString()));
         return account;
     }
 
     public List<Participant> listParticipants() { return participants.findAll(); }
     public List<AuditEvent> audit() { return audit.findTop200ByOrderByCreatedAtDesc(); }
 }
-

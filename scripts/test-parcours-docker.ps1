@@ -142,17 +142,22 @@ $banque2 = Exiger-Succes (Envoyer-Requete POST '/api/v1/admin/organizations' -Je
 }) 'Création de la seconde banque'
 
 $client = Exiger-Succes (Envoyer-Requete POST '/api/v1/auth/register' -Corps @{
-  name = 'Élodie Martin'; email = "elodie.martin.$suffixe@stockchain.fr"; password = $motDePasseClient
+  name = 'Élodie Martin'; email = "elodie.martin.$suffixe@stockchain.fr"; password = $motDePasseClient; bankId = $banque1.id
 }) 'Inscription du client'
 
 foreach ($participant in @($banque1, $banque2)) {
   Exiger-Succes (Envoyer-Requete POST "/api/v1/admin/participants/$($participant.id)/funding" -Jeton $jetonAdmin -Corps @{ amount = 10000 }) 'Alimentation bancaire' | Out-Null
+  Exiger-Succes (Envoyer-Requete POST "/api/v1/admin/banks/$($participant.id)/settlement-funding" -Jeton $jetonAdmin -Corps @{ amount = 10000 }) 'Initialisation du règlement bancaire' | Out-Null
 }
-Exiger-Succes (Envoyer-Requete POST "/api/v1/admin/participants/$($client.user.participantId)/funding" -Jeton $jetonAdmin -Corps @{ amount = 5000 }) 'Alimentation du client' | Out-Null
 
 $sessionSociete = Connecter-Et-Changer-MotDePasse "finance.valmont.$suffixe@stockchain.fr" $motDePasseSocieteTemporaire $motDePasseSociete
 $sessionBanque1 = Connecter-Et-Changer-MotDePasse "marches.rives.$suffixe@stockchain.fr" $motDePasseBanqueTemporaire $motDePasseBanque1
 $sessionBanque2 = Connecter-Et-Changer-MotDePasse "investissement.montparnasse.$suffixe@stockchain.fr" $motDePasseBanqueTemporaire $motDePasseBanque2
+
+$demandeDepot = Exiger-Succes (Envoyer-Requete POST '/api/v1/funding/requests' -Jeton $client.accessToken -Corps @{
+  type = 'DEPOSIT'; amount = 5000
+}) 'Demande de dépôt du client'
+Exiger-Succes (Envoyer-Requete POST "/api/v1/bank/funding-requests/$($demandeDepot.id)/approve" -Jeton $sessionBanque1.accessToken) 'Approbation du dépôt par la banque conservatrice' | Out-Null
 
 Write-Host 'Émission des actions et achat primaire…'
 $instrument = Exiger-Succes (Envoyer-Requete POST '/api/v1/company/instruments' -Jeton $sessionSociete.accessToken -Corps @{

@@ -9,6 +9,7 @@ import { TradesComponent } from './pages/trades.component';
 import { AdminComponent } from './pages/admin.component';
 import { ChangePasswordComponent } from './pages/change-password.component';
 import { ComprendreComponent } from './pages/comprendre.component';
+import { FundingComponent } from './pages/funding.component';
 
 export const routes: Routes = [
   { path: 'connexion', component: LoginComponent },
@@ -18,6 +19,7 @@ export const routes: Routes = [
   { path: 'marche', component: MarketComponent, canActivate: [authGuard] },
   { path: 'portefeuille', component: PortfolioComponent, canActivate: [authGuard] },
   { path: 'transactions', component: TradesComponent, canActivate: [authGuard] },
+  { path: 'financement', component: FundingComponent, canActivate: [authGuard] },
   { path: 'comprendre', component: ComprendreComponent, canActivate: [authGuard] },
   { path: 'administration', component: AdminComponent, canActivate: [authGuard] },
   { path: '', pathMatch: 'full', redirectTo: 'tableau-de-bord' },
