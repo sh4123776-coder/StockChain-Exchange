@@ -2,6 +2,8 @@
 
 StockChain Exchange est une plateforme PFE de démonstration pour l’émission et la négociation d’actions entre sociétés, banques et clients. Oracle constitue la source transactionnelle de vérité ; Hyperledger Fabric conserve une preuve infalsifiable de chaque transaction validée.
 
+Pour installer le projet sans connaissances techniques, suivre le [guide d’installation facile](docs/INSTALLATION_FACILE.md).
+
 ## Organisation du dépôt
 
 - `frontend/` : interface Angular 22 en français.
@@ -62,4 +64,4 @@ Une fois le profil Docker complet démarré, le parcours métier et Fabric réel
 
 ## Documentation de référence
 
-Le guide principal [docs/GUIDE_FONCTIONNEL_ET_TESTS.md](docs/GUIDE_FONCTIONNEL_ET_TESTS.md) explique toutes les fonctionnalités, les profils d’exécution, le scénario complet du jury et chaque vérification automatisée. Les décisions extraites des PDF et de la présentation sont conservées dans [docs/source-analysis.md](docs/source-analysis.md).
+Le [guide d’installation facile](docs/INSTALLATION_FACILE.md) explique le partage et le démarrage pour un utilisateur non technique. Le guide principal [docs/GUIDE_FONCTIONNEL_ET_TESTS.md](docs/GUIDE_FONCTIONNEL_ET_TESTS.md) décrit toutes les fonctionnalités, les profils d’exécution, le scénario complet du jury et chaque vérification automatisée. Les décisions extraites des PDF et de la présentation sont conservées dans [docs/source-analysis.md](docs/source-analysis.md).
