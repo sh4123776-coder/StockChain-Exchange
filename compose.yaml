@@ -80,6 +80,26 @@ services:
     networks: [stockchain-net]
     restart: unless-stopped
 
+  demo-data:
+    image: mcr.microsoft.com/powershell:7.5-alpine-3.20
+    profiles: [demo-data]
+    command:
+      - pwsh
+      - -File
+      - /scripts/initialiser-donnees-francaises.ps1
+      - -UrlBase
+      - http://frontend
+      - -MotDePasseAdminInitial
+      - ${DEMO_ADMIN_PASSWORD:-ChangeMe123!}
+      - -MotDePasseAdminFinal
+      - ${DEMO_ADMIN_FINAL_PASSWORD:-Admin-StockChain-2026!}
+    depends_on:
+      frontend:
+        condition: service_healthy
+    volumes:
+      - ./scripts:/scripts:ro
+    networks: [stockchain-net]
+
 volumes:
   oracle-data:
   jwt-keys:

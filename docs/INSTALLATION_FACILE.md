@@ -55,10 +55,11 @@ cp .env.example .env
 open -e .env
 ```
 
-Dans le fichier qui s’ouvre, modifier au minimum ces quatre lignes :
+Dans le fichier qui s’ouvre, modifier au minimum ces cinq lignes :
 
 ```text
 DEMO_ADMIN_PASSWORD=ChoisirUnMotDePasseAdmin2026!
+DEMO_ADMIN_FINAL_PASSWORD=ChoisirLeMotDePasseAdminFinal2026!
 DB_PASSWORD=ChoisirUnMotDePasseBase2026!
 ORACLE_PASSWORD=ChoisirUnMotDePasseOracle2026!
 BACKEND_PROFILES=oracle,fabric
@@ -84,16 +85,38 @@ docker compose --profile fabric ps -a
 
 Oracle, `backend-1`, `backend-2` et `frontend` doivent afficher `healthy`. Les services `jwt-keygen`, `fabric-bootstrap`, `chaincode-build` et `fabric-init` peuvent afficher `Exited (0)` : c’est normal, car ce sont des étapes de préparation ponctuelles.
 
-## 5. Ouvrir et utiliser la plateforme
+## 5. Charger le scénario français
+
+Cette commande ajoute automatiquement deux sociétés, deux banques, trois investisseurs, trois actions, des offres et des transactions avec des preuves Fabric :
+
+```text
+docker compose run --rm --no-deps demo-data
+```
+
+Le chargement est terminé lorsque le message **Le scénario français réaliste est prêt** apparaît. La commande peut être relancée sans créer de doublons.
+
+## 6. Ouvrir et utiliser la plateforme
 
 Ouvrir [http://localhost:8080](http://localhost:8080) dans Chrome, Edge, Firefox ou Safari.
 
 Connexion administrateur :
 
 - adresse e-mail : `admin@stockchain.tn` ;
-- mot de passe : la valeur choisie pour `DEMO_ADMIN_PASSWORD` dans `.env`.
+- mot de passe : la valeur choisie pour `DEMO_ADMIN_FINAL_PASSWORD` dans `.env`.
 
-Lors de la première connexion, StockChain demande de remplacer ce mot de passe. Le nouveau mot de passe devient immédiatement celui à utiliser.
+Le script de chargement remplace automatiquement le mot de passe initial par ce mot de passe final.
+
+Des comptes prêts à l’emploi sont également disponibles :
+
+| Rôle | Adresse e-mail | Mot de passe |
+|---|---|---|
+| Société | `direction@lumiere-energies.fr` | `Lumiere-StockChain-2026!` |
+| Société | `finance@hexagone-mobilites.fr` | `Hexagone-StockChain-2026!` |
+| Banque | `marches@banque-seine-capital.fr` | `Seine-Capital-2026!` |
+| Banque | `investissement@credit-atlantique.fr` | `Credit-Atlantique-2026!` |
+| Client | `camille.moreau@stockchain.fr` | `Camille-Moreau-2026!` |
+| Client | `julien.lefevre@stockchain.fr` | `Julien-Lefevre-2026!` |
+| Client | `sofia.benali@stockchain.fr` | `Sofia-Benali-2026!` |
 
 Le parcours le plus simple est ensuite :
 

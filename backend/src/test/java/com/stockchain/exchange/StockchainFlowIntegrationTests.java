@@ -32,17 +32,17 @@ class StockchainFlowIntegrationTests {
         mvc.perform(get("/api/v1/admin/participants").header("Authorization", bearer(temporaryAdmin)))
             .andExpect(status().isForbidden()).andExpect(jsonPath("$.title").value("PASSWORD_CHANGE_REQUIRED"));
         String admin = changePassword(temporaryAdmin, "Admin12345!", "Admin-StockChain-2026!");
-        String companyId = createOrganization(admin, "COMPANY", "Carthage Industries", "CI-001", "issuer@stockchain.tn");
+        String companyId = createOrganization(admin, "COMPANY", "Ateliers Valmont", "AV-001", "finance@ateliers-valmont.fr");
         String bankId = createOrganization(admin, "BANK", "Banque du Lac", "BL-001", "bank@stockchain.tn");
 
         mvc.perform(post("/api/v1/admin/participants/{id}/funding", bankId)
                 .header("Authorization", bearer(admin)).contentType(MediaType.APPLICATION_JSON).content("{\"amount\":50000}"))
             .andExpect(status().isOk()).andExpect(jsonPath("$.balance").value(50000));
 
-        String company = changePassword(login("issuer@stockchain.tn", "ChangeMe123!"), "ChangeMe123!", "Issuer-StockChain-2026!");
+        String company = changePassword(login("finance@ateliers-valmont.fr", "ChangeMe123!"), "ChangeMe123!", "Valmont-StockChain-2026!");
         String instrumentId = readId(mvc.perform(post("/api/v1/company/instruments")
                 .header("Authorization", bearer(company)).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"symbol\":\"CARTH\",\"name\":\"Carthage Industries\",\"initialSupply\":1000,\"referencePrice\":10}"))
+                .content("{\"symbol\":\"VALMT\",\"name\":\"Ateliers Valmont\",\"initialSupply\":1000,\"referencePrice\":10}"))
             .andExpect(status().isOk()).andExpect(jsonPath("$.availablePrimarySupply").value(1000)).andReturn().getResponse().getContentAsString());
 
         String offerId = readId(mvc.perform(post("/api/v1/offers")

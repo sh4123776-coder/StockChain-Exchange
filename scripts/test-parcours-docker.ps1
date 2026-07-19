@@ -119,6 +119,7 @@ if ($admin.user.passwordChangeRequired) {
 $jetonAdmin = $admin.accessToken
 
 $suffixe = Get-Date -Format 'MMddHHmmss'
+$suffixeCourt = $suffixe.Substring($suffixe.Length - 6)
 $motDePasseSocieteTemporaire = 'Societe-Temp-2026!'
 $motDePasseSociete = 'Societe-StockChain-2026!'
 $motDePasseBanqueTemporaire = 'Banque-Temp-2026!'
@@ -128,20 +129,20 @@ $motDePasseClient = 'Client-StockChain-2026!'
 
 Write-Host 'Création des participants de démonstration…'
 $societe = Exiger-Succes (Envoyer-Requete POST '/api/v1/admin/organizations' -Jeton $jetonAdmin -Corps @{
-  type = 'COMPANY'; name = "Société Test $suffixe"; registrationCode = "SOC-$suffixe"
-  email = "societe.$suffixe@stockchain.tn"; temporaryPassword = $motDePasseSocieteTemporaire
+  type = 'COMPANY'; name = 'Ateliers Valmont SA'; registrationCode = "VALMONT-$suffixe"
+  email = "finance.valmont.$suffixe@stockchain.fr"; temporaryPassword = $motDePasseSocieteTemporaire
 }) 'Création de la société'
 $banque1 = Exiger-Succes (Envoyer-Requete POST '/api/v1/admin/organizations' -Jeton $jetonAdmin -Corps @{
-  type = 'BANK'; name = "Banque Test A $suffixe"; registrationCode = "BQA-$suffixe"
-  email = "banque1.$suffixe@stockchain.tn"; temporaryPassword = $motDePasseBanqueTemporaire
+  type = 'BANK'; name = 'Banque des Rives'; registrationCode = "RIVES-$suffixe"
+  email = "marches.rives.$suffixe@stockchain.fr"; temporaryPassword = $motDePasseBanqueTemporaire
 }) 'Création de la première banque'
 $banque2 = Exiger-Succes (Envoyer-Requete POST '/api/v1/admin/organizations' -Jeton $jetonAdmin -Corps @{
-  type = 'BANK'; name = "Banque Test B $suffixe"; registrationCode = "BQB-$suffixe"
-  email = "banque2.$suffixe@stockchain.tn"; temporaryPassword = $motDePasseBanqueTemporaire
+  type = 'BANK'; name = 'Crédit Montparnasse'; registrationCode = "MONTPARNASSE-$suffixe"
+  email = "investissement.montparnasse.$suffixe@stockchain.fr"; temporaryPassword = $motDePasseBanqueTemporaire
 }) 'Création de la seconde banque'
 
 $client = Exiger-Succes (Envoyer-Requete POST '/api/v1/auth/register' -Corps @{
-  name = "Client Test $suffixe"; email = "client.$suffixe@stockchain.tn"; password = $motDePasseClient
+  name = 'Élodie Martin'; email = "elodie.martin.$suffixe@stockchain.fr"; password = $motDePasseClient
 }) 'Inscription du client'
 
 foreach ($participant in @($banque1, $banque2)) {
@@ -149,13 +150,13 @@ foreach ($participant in @($banque1, $banque2)) {
 }
 Exiger-Succes (Envoyer-Requete POST "/api/v1/admin/participants/$($client.user.participantId)/funding" -Jeton $jetonAdmin -Corps @{ amount = 5000 }) 'Alimentation du client' | Out-Null
 
-$sessionSociete = Connecter-Et-Changer-MotDePasse "societe.$suffixe@stockchain.tn" $motDePasseSocieteTemporaire $motDePasseSociete
-$sessionBanque1 = Connecter-Et-Changer-MotDePasse "banque1.$suffixe@stockchain.tn" $motDePasseBanqueTemporaire $motDePasseBanque1
-$sessionBanque2 = Connecter-Et-Changer-MotDePasse "banque2.$suffixe@stockchain.tn" $motDePasseBanqueTemporaire $motDePasseBanque2
+$sessionSociete = Connecter-Et-Changer-MotDePasse "finance.valmont.$suffixe@stockchain.fr" $motDePasseSocieteTemporaire $motDePasseSociete
+$sessionBanque1 = Connecter-Et-Changer-MotDePasse "marches.rives.$suffixe@stockchain.fr" $motDePasseBanqueTemporaire $motDePasseBanque1
+$sessionBanque2 = Connecter-Et-Changer-MotDePasse "investissement.montparnasse.$suffixe@stockchain.fr" $motDePasseBanqueTemporaire $motDePasseBanque2
 
 Write-Host 'Émission des actions et achat primaire…'
 $instrument = Exiger-Succes (Envoyer-Requete POST '/api/v1/company/instruments' -Jeton $sessionSociete.accessToken -Corps @{
-  symbol = "S$suffixe"; name = "Action de test $suffixe"; initialSupply = 100; referencePrice = 20
+  symbol = "VAL$suffixeCourt"; name = 'Ateliers Valmont'; initialSupply = 100; referencePrice = 20
 }) "Création de l’instrument"
 $offrePrimaire = Exiger-Succes (Envoyer-Requete POST '/api/v1/offers' -Jeton $sessionSociete.accessToken -Corps @{
   instrumentId = $instrument.id; quantity = 50; unitPrice = 25

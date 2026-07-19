@@ -14,6 +14,22 @@ Ouvrir l’application sur `http://localhost:8080`, Swagger UI sur `http://local
 
 ## Scénario synthétique
 
+Pour charger le scénario français complet sur une base vide :
+
+```powershell
+docker compose run --rm --no-deps demo-data
+```
+
+Le scénario contient :
+
+- les sociétés **Lumière Énergies SA** et **Hexagone Mobilités SA** ;
+- les banques **Banque Seine Capital** et **Crédit Atlantique Français** ;
+- les investisseurs **Camille Moreau**, **Julien Lefèvre** et **Sofia Benali** ;
+- les actions **LUMEN**, **SOLFR** et **HEXMO** ;
+- huit transactions réelles dans Oracle avec des preuves Fabric confirmées.
+
+Les identifiants complets sont documentés dans le [guide d’installation facile](INSTALLATION_FACILE.md).
+
 1. L’administrateur change son mot de passe, crée une société et deux banques, puis leur attribue des TND simulés.
 2. La société crée un instrument, émet des actions et publie une offre primaire réservée aux banques.
 3. Une banque achète une partie des actions et publie une offre de revente.

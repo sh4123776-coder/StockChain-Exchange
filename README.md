@@ -62,6 +62,12 @@ Une fois le profil Docker complet démarré, le parcours métier et Fabric réel
 .\scripts\test-parcours-docker.ps1
 ```
 
+Pour remplir une base neuve avec les sociétés, banques, investisseurs, actions et transactions françaises de présentation :
+
+```powershell
+docker compose run --rm --no-deps demo-data
+```
+
 ## Documentation de référence
 
 Le [guide d’installation facile](docs/INSTALLATION_FACILE.md) explique le partage et le démarrage pour un utilisateur non technique. Le guide principal [docs/GUIDE_FONCTIONNEL_ET_TESTS.md](docs/GUIDE_FONCTIONNEL_ET_TESTS.md) décrit toutes les fonctionnalités, les profils d’exécution, le scénario complet du jury et chaque vérification automatisée. Les décisions extraites des PDF et de la présentation sont conservées dans [docs/source-analysis.md](docs/source-analysis.md).
