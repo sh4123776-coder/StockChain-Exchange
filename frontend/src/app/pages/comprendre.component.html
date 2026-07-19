@@ -1,8 +1,8 @@
 <div class="page">
   <header class="hero">
     <div>
-      <p class="eyebrow">ESPACE PÉDAGOGIQUE</p>
-      <h1>Comprendre ce que protège StockChain</h1>
+      <p class="eyebrow">ARCHITECTURE & SÉCURITÉ</p>
+      <h1>Fonctionnement technique de StockChain</h1>
       <p>
         Suivez une transaction depuis le clic d’achat jusqu’à sa preuve distribuée, puis découvrez
         le rôle exact de chaque mécanisme de sécurité.
@@ -14,8 +14,8 @@
       </div>
     </div>
     <div class="sceau">
-      <i class="bi bi-mortarboard"></i>
-      <strong>Démonstrateur PFE</strong>
+      <i class="bi bi-hdd-network"></i>
+      <strong>Infrastructure distribuée</strong>
       <span>Sécurité · ACID · DLT</span>
     </div>
   </header>
@@ -167,34 +167,19 @@
 
   <section class="section demonstration">
     <div>
-      <p class="eyebrow">DÉMONSTRATION SUR UN SEUL PC</p>
-      <h2>Plusieurs nœuds sans plusieurs ordinateurs</h2>
+      <p class="eyebrow">RÉSEAU DISTRIBUÉ CONTENEURISÉ</p>
+      <h2>Trois organisations, un réseau</h2>
       <p>
         Docker lance les organisations Banque, Société et Régulateur dans des conteneurs séparés.
         Chaque pair possède sa propre identité et sa copie du registre. Ils fonctionnent sur le même
-        ordinateur pour la démonstration, mais se comportent comme des nœuds indépendants du réseau.
+        hôte, mais se comportent comme des nœuds indépendants du réseau.
       </p>
     </div>
     <ol>
-      <li><span>1</span>Ouvrir une transaction confirmée et vérifier son empreinte.</li>
-      <li><span>2</span>Arrêter un pair Fabric dans Docker Desktop.</li>
-      <li>
-        <span>3</span>Effectuer un nouvel achat : deux pairs sur trois peuvent encore approuver.
-      </li>
-      <li><span>4</span>Redémarrer le pair et constater la résilience du réseau.</li>
+      <li><span>1</span>Chaque organisation possède une identité cryptographique distincte.</li>
+      <li><span>2</span>Chaque pair conserve sa propre copie du registre Fabric.</li>
+      <li><span>3</span>Deux approbations sur trois suffisent pour confirmer une preuve.</li>
+      <li><span>4</span>Un pair redémarré rattrape ensuite l’état du registre distribué.</li>
     </ol>
   </section>
-
-  <aside class="limites">
-    <i class="bi bi-cone-striped"></i>
-    <div>
-      <strong>Ce que ce projet ne prétend pas être</strong>
-      <p>
-        StockChain est un démonstrateur éducatif : pas d’argent réel, pas de carnet d’ordres, pas de
-        KYC/AML et pas de haute disponibilité Oracle. Les répliques API et les nœuds Fabric
-        illustrent la résilience applicative et distribuée, pas une infrastructure bancaire de
-        production.
-      </p>
-    </div>
-  </aside>
 </div>

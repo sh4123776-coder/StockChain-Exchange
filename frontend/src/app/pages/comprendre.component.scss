@@ -514,34 +514,6 @@
   font-weight: 900;
 }
 
-.limites {
-  display: grid;
-  grid-template-columns: 40px 1fr;
-  gap: 14px;
-  align-items: center;
-  margin-top: 22px;
-  padding: 18px 22px;
-  border: 1px solid #ebd9b7;
-  border-radius: 13px;
-  color: #6a552f;
-  background: #fff8e9;
-}
-
-.limites > i {
-  color: #b27a20;
-  font-size: 27px;
-}
-
-.limites strong {
-  font-size: 11px;
-}
-
-.limites p {
-  margin: 3px 0 0;
-  font-size: 9px;
-  line-height: 1.5;
-}
-
 @media (max-width: 1150px) {
   .couches {
     grid-template-columns: 1fr 1fr;

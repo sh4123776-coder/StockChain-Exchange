@@ -68,31 +68,56 @@ import {
       <section class="instrument-management">
         <div>
           <p class="eyebrow">GESTION DES INSTRUMENTS</p>
-          <h2>Prix de référence et quantité disponible</h2>
+          <h2>Prix de référence et stock d’actions</h2>
+          <p class="instrument-help">
+            <i class="bi bi-info-circle"></i>
+            Le stock libre appartient à la société. Une offre ouverte est une réservation distincte
+            : pour modifier sa quantité, annulez-la puis publiez une nouvelle offre.
+          </p>
         </div>
         <div class="instrument-list">
           @for (i of ownInstruments(); track i.id) {
             <article class="instrument-row">
-              <div>
+              <div class="instrument-summary">
                 <strong>{{ i.symbol }} · {{ i.name }}</strong>
-                <small>
-                  Émises : {{ i.issuedSupply }} · Disponibles : {{ i.availablePrimarySupply }} ·
-                  Réservées : {{ i.reservedPrimarySupply }}
-                </small>
+                <div class="stock-metrics">
+                  <span
+                    ><b>{{ i.issuedSupply }}</b
+                    ><small>Total émis</small></span
+                  >
+                  <span
+                    ><b>{{ soldSupply(i) }}</b
+                    ><small>Déjà vendu</small></span
+                  >
+                  <span
+                    ><b>{{ i.reservedPrimarySupply }}</b
+                    ><small>Dans les offres</small></span
+                  >
+                  <span class="free"
+                    ><b>{{ freeSupply(i) }}</b
+                    ><small>Libre à proposer</small></span
+                  >
+                </div>
               </div>
               <div class="management-actions">
-                <input #delta type="number" value="100" aria-label="Variation de la quantité" />
+                <label>
+                  <span>Variation du stock</span>
+                  <input #delta type="number" value="100" aria-label="Variation de la quantité" />
+                </label>
                 <button (click)="adjustSupply(i.id, delta.valueAsNumber)">
-                  Modifier la quantité
+                  Appliquer la variation
                 </button>
-                <input
-                  #price
-                  type="number"
-                  min="0.001"
-                  step="0.001"
-                  [value]="i.referencePrice"
-                  aria-label="Nouveau prix de référence"
-                />
+                <label>
+                  <span>Prix de référence</span>
+                  <input
+                    #price
+                    type="number"
+                    min="0.001"
+                    step="0.001"
+                    [value]="i.referencePrice"
+                    aria-label="Nouveau prix de référence"
+                  />
+                </label>
                 <button (click)="changePrice(i.id, price.valueAsNumber)">Changer le prix</button>
               </div>
             </article>
@@ -275,8 +300,19 @@ import {
         border-radius: 15px;
       }
       .instrument-management h2 {
-        margin: 5px 0 18px;
+        margin: 5px 0;
         font-size: 18px;
+      }
+      .instrument-help {
+        max-width: 760px;
+        margin: 7px 0 18px;
+        color: #667a76;
+        font-size: 10px;
+        line-height: 1.5;
+      }
+      .instrument-help i {
+        margin-right: 4px;
+        color: #18815f;
       }
       .instrument-list {
         display: grid;
@@ -291,15 +327,52 @@ import {
         background: #f7faf9;
         border-radius: 10px;
       }
-      .instrument-row small {
+      .instrument-summary {
+        flex: 1;
+        min-width: 290px;
+      }
+      .stock-metrics {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(75px, 1fr));
+        gap: 7px;
+        margin-top: 10px;
+      }
+      .stock-metrics span {
+        padding: 8px 10px;
+        border-radius: 8px;
+        background: #eef4f2;
+      }
+      .stock-metrics span.free {
+        color: #0c7550;
+        background: #def5eb;
+      }
+      .stock-metrics b,
+      .stock-metrics small {
         display: block;
-        margin-top: 4px;
+      }
+      .stock-metrics b {
+        font-size: 12px;
+      }
+      .stock-metrics small {
+        margin-top: 2px;
         color: #71817e;
+        font-size: 8px;
       }
       .management-actions {
         display: flex;
+        align-items: end;
         gap: 8px;
         flex-wrap: wrap;
+      }
+      .management-actions label,
+      .management-actions label span {
+        display: block;
+      }
+      .management-actions label span {
+        margin-bottom: 4px;
+        color: #70817e;
+        font-size: 8px;
+        font-weight: 700;
       }
       .management-actions input {
         width: 110px;
@@ -440,6 +513,22 @@ import {
         header button i {
           font-size: 14px;
         }
+        .instrument-summary {
+          min-width: 0;
+          width: 100%;
+        }
+        .stock-metrics {
+          grid-template-columns: 1fr 1fr;
+        }
+        .management-actions {
+          display: grid;
+          grid-template-columns: 1fr;
+          width: 100%;
+        }
+        .management-actions input,
+        .management-actions button {
+          width: 100%;
+        }
       }
     `,
   ],
@@ -503,6 +592,12 @@ export class MarketComponent implements OnInit {
       (instrument) => instrument.issuerId === this.auth.user()?.participantId,
     );
   }
+  soldSupply(instrument: Instrument) {
+    return instrument.issuedSupply - instrument.availablePrimarySupply;
+  }
+  freeSupply(instrument: Instrument) {
+    return instrument.availablePrimarySupply - instrument.reservedPrimarySupply;
+  }
   createInstrument() {
     if (this.instrumentForm.invalid) return;
     this.api.createInstrument(this.instrumentForm.getRawValue()).subscribe({
@@ -530,9 +625,13 @@ export class MarketComponent implements OnInit {
       return;
     }
     this.api.adjustInstrumentSupply(id, delta).subscribe({
-      next: () => {
-        this.message.set('La quantité disponible a été mise à jour.');
-        this.load();
+      next: (instrument) => {
+        this.instruments.update((instruments) =>
+          instruments.map((current) => (current.id === instrument.id ? instrument : current)),
+        );
+        this.message.set(
+          `${instrument.symbol} : ${instrument.issuedSupply} actions émises, ${this.freeSupply(instrument)} libres à proposer. Les offres ouvertes conservent leur quantité.`,
+        );
       },
       error: (error) => this.showError(error),
     });

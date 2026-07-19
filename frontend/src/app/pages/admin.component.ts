@@ -15,7 +15,7 @@ import {
       <div>
         <p class="eyebrow">GOUVERNANCE</p>
         <h1>Administration</h1>
-        <p>Participants, financement de démonstration et santé de l'ancrage.</p>
+        <p>Participants, allocation de liquidités et santé de l'ancrage.</p>
       </div>
       <button (click)="showForm.set(!showForm())">
         <i class="bi bi-building-add"></i> Nouvelle organisation
@@ -28,7 +28,7 @@ import {
       titre="Pourquoi la preuve passe-t-elle par une file Oracle ?"
       resume="La transaction financière ne dépend pas de la disponibilité immédiate de Fabric : l’événement est durablement conservé puis rejoué."
       [etapes]="etapesGouvernance"
-      precision="La politique Fabric exige deux approbations sur trois : un pair peut être arrêté sans bloquer la démonstration."
+      precision="La politique Fabric exige deux approbations sur trois : un pair indisponible ne bloque pas le réseau."
       ton="vert"
     />
     <section class="stats">

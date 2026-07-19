@@ -47,8 +47,9 @@ import { AuthService } from '../core/auth.service';
         <p class="switch">
           Nouveau sur StockChain ? <a routerLink="/inscription">Créer un compte investisseur</a>
         </p>
-        <div class="demo">
-          <strong>Compte de démonstration</strong><code>admin@stockchain.tn · mot de passe défini dans .env</code>
+        <div class="access-hint">
+          <strong>Accès administrateur</strong
+          ><code>admin@stockchain.tn · mot de passe défini dans .env</code>
         </div>
       </form>
     </div>
@@ -218,7 +219,7 @@ import { AuthService } from '../core/auth.service';
         color: #087c52;
         font-weight: 700;
       }
-      .demo {
+      .access-hint {
         margin-top: 36px;
         padding: 13px 15px;
         background: #f4f8f7;
@@ -226,11 +227,11 @@ import { AuthService } from '../core/auth.service';
         color: #52625f;
         font-size: 12px;
       }
-      .demo strong,
-      .demo code {
+      .access-hint strong,
+      .access-hint code {
         display: block;
       }
-      .demo code {
+      .access-hint code {
         margin-top: 5px;
       }
       .alert {

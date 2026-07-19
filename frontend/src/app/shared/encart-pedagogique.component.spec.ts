@@ -11,7 +11,7 @@ describe('EncartPedagogiqueComponent', () => {
 
     const fixture = TestBed.createComponent(EncartPedagogiqueComponent);
     fixture.componentRef.setInput('titre', 'Protection de la transaction');
-    fixture.componentRef.setInput('resume', 'Résumé pédagogique.');
+    fixture.componentRef.setInput('resume', 'Résumé technique.');
     fixture.componentRef.setInput('etapes', [
       {
         icone: 'bi-lock',
@@ -27,7 +27,7 @@ describe('EncartPedagogiqueComponent', () => {
     fixture.detectChanges();
 
     const element = fixture.nativeElement as HTMLElement;
-    expect(element.textContent).toContain('MODE PÉDAGOGIQUE');
+    expect(element.textContent).toContain('MÉCANISMES TECHNIQUES');
     expect(element.textContent).toContain('Protection de la transaction');
     expect(element.querySelectorAll('.etapes article')).toHaveLength(2);
     expect(element.querySelector('a')?.getAttribute('href')).toBe('/comprendre');
