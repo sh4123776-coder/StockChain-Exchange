@@ -30,6 +30,19 @@ Le scénario contient :
 
 Les identifiants complets sont documentés dans le [guide d’installation facile](INSTALLATION_FACILE.md).
 
+## Présenter les mécanismes techniques dans l’interface
+
+Après connexion, ouvrir la rubrique **Comprendre** dans le menu principal. Cette page fournit au jury :
+
+- le chemin visuel d’une transaction entre Angular, Spring, Oracle, la boîte d’envoi et Fabric ;
+- les quatre couches de sécurité : identité, autorisations, intégrité financière et preuve distribuée ;
+- le détail des sept étapes exécutées après un achat ;
+- la séparation entre les données Oracle et la preuve pseudonymisée inscrite sur Fabric ;
+- la signification des états d’ancrage et le principe de reprise après panne ;
+- l’explication de la démonstration de trois organisations Fabric sur un seul ordinateur.
+
+Les écrans **Vue générale**, **Marché**, **Portefeuille**, **Transactions** et **Administration** contiennent également un encart **Mode pédagogique · En coulisses**. Cliquer sur **Comprendre** dans cet encart affiche uniquement l’explication liée à l’action en cours, sans interrompre le parcours métier.
+
 1. L’administrateur change son mot de passe, crée une société et deux banques, puis leur attribue des TND simulés.
 2. La société crée un instrument, émet des actions et publie une offre primaire réservée aux banques.
 3. Une banque achète une partie des actions et publie une offre de revente.

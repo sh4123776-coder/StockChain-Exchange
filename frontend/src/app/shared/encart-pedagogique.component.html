@@ -1,0 +1,43 @@
+<section class="encart-pedagogique" [attr.data-ton]="ton()">
+  <details>
+    <summary>
+      <span class="icone-principale"><i class="bi bi-mortarboard"></i></span>
+      <span class="introduction">
+        <small>MODE PÉDAGOGIQUE · EN COULISSES</small>
+        <strong>{{ titre() }}</strong>
+        <span>{{ resume() }}</span>
+      </span>
+      <span class="invitation">
+        <span>Comprendre</span>
+        <i class="bi bi-chevron-down"></i>
+      </span>
+    </summary>
+
+    <div class="contenu">
+      <div class="etapes" role="list">
+        @for (etape of etapes(); track etape.titre; let numero = $index) {
+          <article role="listitem">
+            <span class="numero">{{ numero + 1 }}</span>
+            <span class="icone-etape"><i class="bi {{ etape.icone }}"></i></span>
+            <div>
+              @if (etape.etiquette) {
+                <small>{{ etape.etiquette }}</small>
+              }
+              <strong>{{ etape.titre }}</strong>
+              <p>{{ etape.description }}</p>
+            </div>
+          </article>
+        }
+      </div>
+      <footer>
+        @if (precision()) {
+          <p><i class="bi bi-info-circle"></i> {{ precision() }}</p>
+        }
+        <a routerLink="/comprendre">
+          Voir tous les mécanismes
+          <i class="bi bi-arrow-right"></i>
+        </a>
+      </footer>
+    </div>
+  </details>
+</section>

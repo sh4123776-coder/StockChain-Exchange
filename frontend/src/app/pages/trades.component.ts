@@ -2,15 +2,26 @@ import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { ApiService } from '../core/api.service';
 import { Trade } from '../core/models';
+import {
+  EncartPedagogiqueComponent,
+  EtapePedagogique,
+} from '../shared/encart-pedagogique.component';
 @Component({
   standalone: true,
-  imports: [CurrencyPipe, DatePipe],
+  imports: [CurrencyPipe, DatePipe, EncartPedagogiqueComponent],
   template: `<div class="page">
     <header>
       <p class="eyebrow">AUDIT FINANCIER</p>
       <h1>Historique des transactions</h1>
       <p>Chaque opération Oracle est rapprochée de sa preuve blockchain.</p>
     </header>
+    <app-encart-pedagogique
+      titre="Que vérifie le bouton « Vérifier » ?"
+      resume="StockChain recalcule l’empreinte canonique de la transaction et la compare à la preuve conservée par Fabric."
+      [etapes]="etapesVerification"
+      precision="Une seule modification de quantité, prix, acteur ou horodatage produirait une empreinte différente."
+      ton="violet"
+    />
     <section class="timeline">
       @for (t of trades(); track t.id) {
         <article>
@@ -274,6 +285,29 @@ export class TradesComponent implements OnInit {
     payloadHash: string;
     fabricTransactionId: string;
   } | null>(null);
+  readonly etapesVerification: readonly EtapePedagogique[] = [
+    {
+      icone: 'bi-braces-asterisk',
+      etiquette: 'Canonisation',
+      titre: 'La même charge est reconstruite',
+      description:
+        'Les champs essentiels sont ordonnés de façon déterministe sans inclure de donnée personnelle.',
+    },
+    {
+      icone: 'bi-fingerprint',
+      etiquette: 'Intégrité',
+      titre: 'L’empreinte est recalculée',
+      description:
+        'Le hachage transforme la charge en une empreinte numérique sensible à toute modification.',
+    },
+    {
+      icone: 'bi-diagram-3',
+      etiquette: 'Registre distribué',
+      titre: 'La preuve Fabric est comparée',
+      description:
+        'L’empreinte Oracle doit correspondre à celle approuvée et répliquée par le réseau.',
+    },
+  ];
   ngOnInit() {
     this.api.trades().subscribe((t) => this.trades.set(t));
   }

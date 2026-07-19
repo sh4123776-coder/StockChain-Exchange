@@ -6,9 +6,13 @@ import { forkJoin } from 'rxjs';
 import { ApiService } from '../core/api.service';
 import { AuthService } from '../core/auth.service';
 import { Instrument, Offer } from '../core/models';
+import {
+  EncartPedagogiqueComponent,
+  EtapePedagogique,
+} from '../shared/encart-pedagogique.component';
 @Component({
   standalone: true,
-  imports: [CurrencyPipe, ReactiveFormsModule],
+  imports: [CurrencyPipe, ReactiveFormsModule, EncartPedagogiqueComponent],
   template: `<div class="page">
     <header>
       <div>
@@ -25,6 +29,13 @@ import { Instrument, Offer } from '../core/models';
     @if (message()) {
       <div class="notice">{{ message() }}</div>
     }
+    <app-encart-pedagogique
+      titre="Comment StockChain empêche-t-il la survente et le double débit ?"
+      resume="Chaque achat est revérifié sous verrou, même si plusieurs utilisateurs cliquent au même moment."
+      [etapes]="etapesAchatSecurise"
+      precision="La clé d’idempotence rend une répétition réseau inoffensive : la même demande renvoie la transaction initiale."
+      ton="ambre"
+    />
     @if (auth.user()?.role === 'COMPANY') {
       <section class="issuer">
         <div>
@@ -441,6 +452,29 @@ export class MarketComponent implements OnInit {
   instruments = signal<Instrument[]>([]);
   showOffer = signal(false);
   message = signal('');
+  readonly etapesAchatSecurise: readonly EtapePedagogique[] = [
+    {
+      icone: 'bi-person-check',
+      etiquette: 'Autorisation',
+      titre: 'L’acteur est identifié',
+      description:
+        'Le rôle, le statut et l’organisation viennent du compte authentifié, jamais du formulaire.',
+    },
+    {
+      icone: 'bi-lock',
+      etiquette: 'Concurrence',
+      titre: 'Les lignes sont verrouillées',
+      description:
+        'Oracle verrouille l’offre, les comptes et les positions avant de revérifier quantité et solde.',
+    },
+    {
+      icone: 'bi-arrow-counterclockwise',
+      etiquette: 'Atomicité',
+      titre: 'Tout réussit ou tout revient en arrière',
+      description:
+        'Aucun débit, titre ou événement de preuve isolé ne subsiste si une règle échoue.',
+    },
+  ];
   instrumentForm = this.fb.nonNullable.group({
     symbol: ['', [Validators.required]],
     name: ['', [Validators.required]],

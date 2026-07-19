@@ -2,15 +2,26 @@ import { CurrencyPipe, DecimalPipe } from '@angular/common';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { ApiService } from '../core/api.service';
 import { Portfolio } from '../core/models';
+import {
+  EncartPedagogiqueComponent,
+  EtapePedagogique,
+} from '../shared/encart-pedagogique.component';
 @Component({
   standalone: true,
-  imports: [CurrencyPipe, DecimalPipe],
+  imports: [CurrencyPipe, DecimalPipe, EncartPedagogiqueComponent],
   template: `<div class="page">
     <header>
       <p class="eyebrow">ACTIFS</p>
       <h1>Mon portefeuille</h1>
       <p>Positions, coût moyen et performance calculés depuis les journaux Oracle.</p>
     </header>
+    <app-encart-pedagogique
+      titre="D’où viennent les valeurs du portefeuille ?"
+      resume="Les soldes affichés sont des instantanés rapides, toujours justifiables par des écritures immuables."
+      [etapes]="etapesPortefeuille"
+      precision="Les noms, soldes et positions restent dans Oracle : Fabric ne reçoit qu’une preuve pseudonymisée de chaque transaction."
+      ton="bleu"
+    />
     <section class="hero">
       <div>
         <small>Valeur de référence</small
@@ -224,6 +235,29 @@ import { Portfolio } from '../core/models';
 export class PortfolioComponent implements OnInit {
   private api = inject(ApiService);
   data = signal<Portfolio | null>(null);
+  readonly etapesPortefeuille: readonly EtapePedagogique[] = [
+    {
+      icone: 'bi-journal-plus',
+      etiquette: 'Traçabilité',
+      titre: 'Écritures ajoutées, jamais réécrites',
+      description:
+        'Chaque mouvement d’espèces et de titres produit une nouvelle ligne de journal horodatée.',
+    },
+    {
+      icone: 'bi-calculator',
+      etiquette: 'Méthode financière',
+      titre: 'Coût moyen pondéré',
+      description:
+        'Le prix de revient unitaire évolue selon les quantités et prix réellement achetés.',
+    },
+    {
+      icone: 'bi-graph-up-arrow',
+      etiquette: 'Valorisation',
+      titre: 'Gain réalisé ou non réalisé',
+      description:
+        'Une vente produit le gain réalisé ; le cours de référence estime le gain encore latent.',
+    },
+  ];
   unrealized = computed(
     () => this.data()?.positions.reduce((s, p) => s + p.unrealizedProfit, 0) ?? 0,
   );

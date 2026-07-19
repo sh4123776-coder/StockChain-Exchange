@@ -3,9 +3,13 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { forkJoin } from 'rxjs';
 import { ApiService } from '../core/api.service';
 import { Participant } from '../core/models';
+import {
+  EncartPedagogiqueComponent,
+  EtapePedagogique,
+} from '../shared/encart-pedagogique.component';
 @Component({
   standalone: true,
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, EncartPedagogiqueComponent],
   template: `<div class="page">
     <header>
       <div>
@@ -20,6 +24,13 @@ import { Participant } from '../core/models';
     @if (message()) {
       <div class="notice">{{ message() }}</div>
     }
+    <app-encart-pedagogique
+      titre="Pourquoi la preuve passe-t-elle par une file Oracle ?"
+      resume="La transaction financière ne dépend pas de la disponibilité immédiate de Fabric : l’événement est durablement conservé puis rejoué."
+      [etapes]="etapesGouvernance"
+      precision="La politique Fabric exige deux approbations sur trois : un pair peut être arrêté sans bloquer la démonstration."
+      ton="vert"
+    />
     <section class="stats">
       <article>
         <small>Participants actifs</small><strong>{{ activeCount() }}</strong>
@@ -408,6 +419,29 @@ export class AdminComponent implements OnInit {
   outbox = signal<any[]>([]);
   showForm = signal(false);
   message = signal('');
+  readonly etapesGouvernance: readonly EtapePedagogique[] = [
+    {
+      icone: 'bi-shield-lock',
+      etiquette: 'Gouvernance',
+      titre: 'Les privilèges sont contrôlés',
+      description:
+        'Création, financement, suspension et relance sont réservés au rôle Administrateur et audités.',
+    },
+    {
+      icone: 'bi-inboxes',
+      etiquette: 'Outbox fiable',
+      titre: 'L’événement survit aux pannes',
+      description:
+        'Il est inséré dans la même transaction Oracle que l’achat avant toute soumission externe.',
+    },
+    {
+      icone: 'bi-arrow-repeat',
+      etiquette: 'Reprise',
+      titre: 'Les essais sont sans doublon',
+      description:
+        'Une coupure place la preuve en réessai ; le contrat refuse une preuve différente pour le même achat.',
+    },
+  ];
   form = this.fb.nonNullable.group({
     type: ['BANK', [Validators.required]],
     name: ['', [Validators.required]],

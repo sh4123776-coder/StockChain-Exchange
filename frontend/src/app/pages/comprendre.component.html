@@ -1,0 +1,200 @@
+<div class="page">
+  <header class="hero">
+    <div>
+      <p class="eyebrow">ESPACE PÉDAGOGIQUE</p>
+      <h1>Comprendre ce que protège StockChain</h1>
+      <p>
+        Suivez une transaction depuis le clic d’achat jusqu’à sa preuve distribuée, puis découvrez
+        le rôle exact de chaque mécanisme de sécurité.
+      </p>
+      <div class="principes">
+        <span><i class="bi bi-database-check"></i> Oracle = vérité opérationnelle</span>
+        <span><i class="bi bi-boxes"></i> Fabric = preuve d’intégrité</span>
+        <span><i class="bi bi-incognito"></i> Données personnelles hors chaîne</span>
+      </div>
+    </div>
+    <div class="sceau">
+      <i class="bi bi-mortarboard"></i>
+      <strong>Démonstrateur PFE</strong>
+      <span>Sécurité · ACID · DLT</span>
+    </div>
+  </header>
+
+  <section class="section architecture">
+    <div class="titre-section">
+      <div>
+        <p class="eyebrow">ARCHITECTURE VIVANTE</p>
+        <h2>Une transaction, deux responsabilités</h2>
+      </div>
+      <p>
+        Oracle exécute le métier. Fabric conserve ensuite une preuve indépendante. Les deux systèmes
+        ne prétendent pas partager un même COMMIT distribué.
+      </p>
+    </div>
+    <div class="flux" aria-label="Flux technique d'une transaction">
+      <article>
+        <span class="noeud interface"><i class="bi bi-window"></i></span>
+        <strong>Interface Angular</strong>
+        <small>Action de l’utilisateur</small>
+      </article>
+      <i class="bi bi-arrow-right fleche"></i>
+      <article>
+        <span class="noeud api"><i class="bi bi-shield-lock"></i></span>
+        <strong>API Spring</strong>
+        <small>Authentification et règles</small>
+      </article>
+      <i class="bi bi-arrow-right fleche"></i>
+      <article>
+        <span class="noeud oracle"><i class="bi bi-database-check"></i></span>
+        <strong>Oracle ACID</strong>
+        <small>Transaction et journaux</small>
+      </article>
+      <i class="bi bi-arrow-right fleche"></i>
+      <article>
+        <span class="noeud outbox"><i class="bi bi-inboxes"></i></span>
+        <strong>Boîte d’envoi</strong>
+        <small>Reprise garantie</small>
+      </article>
+      <i class="bi bi-arrow-right fleche"></i>
+      <article class="fabric">
+        <span class="noeud blockchain"><i class="bi bi-boxes"></i></span>
+        <strong>Fabric</strong>
+        <small>2 approbations sur 3</small>
+        <div class="pairs" aria-label="Trois organisations Fabric">
+          <span>B</span><span>S</span><span>R</span>
+        </div>
+      </article>
+    </div>
+    <div class="legende-pairs">
+      <span><b>B</b> Organisation Banque</span>
+      <span><b>S</b> Organisation Société</span>
+      <span><b>R</b> Organisation Régulateur</span>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="titre-section">
+      <div>
+        <p class="eyebrow">DÉFENSE EN PROFONDEUR</p>
+        <h2>Quatre couches complémentaires</h2>
+      </div>
+      <p>Aucune mesure seule ne suffit : chaque couche réduit un risque différent.</p>
+    </div>
+    <div class="couches">
+      @for (couche of couchesSecurite; track couche.titre) {
+        <article [attr.data-ton]="couche.ton">
+          <span class="icone-couche"><i class="bi {{ couche.icone }}"></i></span>
+          <h3>{{ couche.titre }}</h3>
+          <p>{{ couche.resume }}</p>
+          <ul>
+            @for (point of couche.points; track point) {
+              <li><i class="bi bi-check2"></i>{{ point }}</li>
+            }
+          </ul>
+        </article>
+      }
+    </div>
+  </section>
+
+  <section class="section transaction">
+    <div class="titre-section">
+      <div>
+        <p class="eyebrow">PARCOURS D’UN ACHAT</p>
+        <h2>Ce qui se passe après « Acheter »</h2>
+      </div>
+      <p>
+        Les cinq premières étapes sont atomiques dans Oracle. Les deux dernières publient la preuve.
+      </p>
+    </div>
+    <div class="chronologie">
+      @for (etape of etapesTransaction; track etape.numero) {
+        <article>
+          <span class="numero">{{ etape.numero }}</span>
+          <div>
+            <small>{{ etape.technologie }}</small>
+            <h3>{{ etape.titre }}</h3>
+            <p>{{ etape.description }}</p>
+          </div>
+        </article>
+      }
+    </div>
+  </section>
+
+  <section class="deux-colonnes">
+    <article class="section confidentialite">
+      <p class="eyebrow">CONFIDENTIALITÉ</p>
+      <h2>Ce qui va sur la blockchain</h2>
+      <div class="comparaison">
+        <div class="autorise">
+          <strong><i class="bi bi-check-circle"></i> Inscrit dans la preuve</strong>
+          <span>Identifiant de transaction</span>
+          <span>Références pseudonymisées</span>
+          <span>Quantité, prix et devise</span>
+          <span>Empreinte et signature</span>
+          <span>Horodatage et identifiant Fabric</span>
+        </div>
+        <div class="interdit">
+          <strong><i class="bi bi-x-circle"></i> Jamais inscrit</strong>
+          <span>Nom ou adresse e-mail</span>
+          <span>Mot de passe ou jeton</span>
+          <span>Solde du portefeuille</span>
+          <span>Historique personnel complet</span>
+          <span>Données bancaires réelles</span>
+        </div>
+      </div>
+    </article>
+
+    <article class="section statuts">
+      <p class="eyebrow">RÉSILIENCE</p>
+      <h2>Lire l’état d’une preuve</h2>
+      <div class="liste-statuts">
+        @for (statut of statutsPreuve; track statut.code) {
+          <div [attr.data-statut]="statut.code">
+            <span class="voyant"></span>
+            <div>
+              <strong>{{ statut.libelle }}</strong
+              ><small>{{ statut.texte }}</small>
+            </div>
+          </div>
+        }
+      </div>
+      <p class="note">
+        <i class="bi bi-info-circle"></i>
+        Une panne Fabric ne supprime ni n’annule une transaction déjà validée dans Oracle.
+      </p>
+    </article>
+  </section>
+
+  <section class="section demonstration">
+    <div>
+      <p class="eyebrow">DÉMONSTRATION SUR UN SEUL PC</p>
+      <h2>Plusieurs nœuds sans plusieurs ordinateurs</h2>
+      <p>
+        Docker lance les organisations Banque, Société et Régulateur dans des conteneurs séparés.
+        Chaque pair possède sa propre identité et sa copie du registre. Ils fonctionnent sur le même
+        ordinateur pour la démonstration, mais se comportent comme des nœuds indépendants du réseau.
+      </p>
+    </div>
+    <ol>
+      <li><span>1</span>Ouvrir une transaction confirmée et vérifier son empreinte.</li>
+      <li><span>2</span>Arrêter un pair Fabric dans Docker Desktop.</li>
+      <li>
+        <span>3</span>Effectuer un nouvel achat : deux pairs sur trois peuvent encore approuver.
+      </li>
+      <li><span>4</span>Redémarrer le pair et constater la résilience du réseau.</li>
+    </ol>
+  </section>
+
+  <aside class="limites">
+    <i class="bi bi-cone-striped"></i>
+    <div>
+      <strong>Ce que ce projet ne prétend pas être</strong>
+      <p>
+        StockChain est un démonstrateur éducatif : pas d’argent réel, pas de carnet d’ordres, pas de
+        KYC/AML et pas de haute disponibilité Oracle. Les répliques API et les nœuds Fabric
+        illustrent la résilience applicative et distribuée, pas une infrastructure bancaire de
+        production.
+      </p>
+    </div>
+  </aside>
+</div>
